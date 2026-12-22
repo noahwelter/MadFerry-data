@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "timeZone": "America/Chicago",
   "crossingMinutes": 25,
-  "sourcePageModified": "2026-09-11T12:18:36",
+  "sourcePageModified": "2026-11-30T15:36:01",
   "terminals": [
     {
       "id": "bayfield",
@@ -468,7 +468,7 @@
       "source": {
         "url": "https://madferry.com/wp-content/uploads/2026/02/SEPTEMBER-8-NOVEMBER-1-2026-1.jpg",
         "hash": "3652f4702125bf30eacff8a1c13ecbfefb42ddfe8f6e3bf20ae55c089ef0062d",
-        "onSiteNow": true
+        "onSiteNow": false
       }
     },
     {
@@ -857,7 +857,7 @@
       "source": {
         "url": "https://madferry.com/wp-content/uploads/2026/02/NOVEMBER-2-thru-29-26.jpg",
         "hash": "233b105f5cc4dbc83eea75f958e33461251693d121a84b605c3466252959fa15",
-        "onSiteNow": true
+        "onSiteNow": false
       }
     },
     {
@@ -1337,5 +1337,5 @@
       }
     }
   ],
-  "updatedAt": "2026-10-23T13:02:57-05:00"
+  "updatedAt": "2026-12-22T11:37:49-06:00"
 }
