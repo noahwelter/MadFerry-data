@@ -1,0 +1,66 @@
+# MadFerry data
+
+Unofficial machine-readable ferry schedule and service status for Madeline
+Island, Wisconsin. Verify travel information with the
+[official ferry website](https://madferry.com/).
+
+The public feed is hosted at
+[`noahwelter.github.io/MadFerry-data`](https://noahwelter.github.io/MadFerry-data/):
+
+- [`v1/schedule.json`](https://noahwelter.github.io/MadFerry-data/v1/schedule.json)
+- [`v1/live.json`](https://noahwelter.github.io/MadFerry-data/v1/live.json)
+
+The coordinator fetches the official pages, validates extracted schedules and
+archives extraction records to retain seasons when source images disappear.
+GitHub Actions runs it daily at 10:15 UTC. Live status is committed directly;
+schedule changes require review in a pull request before publication. Extraction
+problems are reported in an issue. GitHub Pages publishes the two feed files.
+
+## Configuration
+
+Enable GitHub Pages with **GitHub Actions** as the source, and allow Actions to
+create pull requests in the repository settings. Set the `LLM_API_KEY` Actions
+secret to an API key for an OpenAI-compatible extraction provider. Optional
+`LLM_MODEL` and `LLM_BASE_URL` repository variables select another model or
+endpoint. Use a provider you trust with your API key. Provider usage may incur
+charges. Never commit credentials.
+
+## Coordinator
+
+Python 3.9 or later is required; there are no third-party Python dependencies.
+From the `coordinator/` directory:
+
+```sh
+python3 -m unittest discover -s tests -t .
+python3 -m madferry_coordinator check --data ../data
+python3 -m madferry_coordinator render --data ../data
+python3 -m madferry_coordinator run --data ../data --out ../out --no-llm
+```
+
+Set `LLM_API_KEY` to run extraction without `--no-llm`. The run writes
+`out/report.md`: exit code `0` indicates success, `3` indicates reported
+problems, and `1` indicates an unexpected failure. Schedule data with
+validation problems is not published.
+
+### Manual status overrides
+
+Create `data/overrides.json` to override the automatic status, then run
+**Daily schedule scrape** from the Actions tab:
+
+```json
+{
+  "mode": "closed",
+  "message": "No crossings due to high winds",
+  "until": "2026-11-05",
+  "disrupted": true
+}
+```
+
+`mode` must be `ferry`, `windsled`, `ice_road`, or `closed`. The `until` date
+is inclusive; omit it for an indefinite override. Remove the file or let it
+expire to resume automatic status.
+
+## License
+
+Project code is available under the [MIT License](LICENSE). The license does
+not cover third-party ferry data, images, trademarks, or website content.
