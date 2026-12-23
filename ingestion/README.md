@@ -1,0 +1,235 @@
+# Ferry SMS ingestion (not live)
+
+This is an opt-in Google Apps Script V8 program, separate from the daily Python
+scraper. Nothing is deployed, authorized, or enabled by merging it. The initial
+empty feed and `not_configured` health are intentional, not evidence of no alerts.
+Companion consumer: [noahwelter/MadFerry#17](https://github.com/noahwelter/MadFerry/issues/17).
+
+**Rollout is blocked:** only a subscription confirmation has been observed.
+There is no verified ferry advisory, forwarding sender, subject, or body format.
+Do not treat the synthetic test envelope as a real Google Voice format.
+Until a real message can be reviewed privately and confidently, keep it held.
+
+## Trust boundary
+
+Google Voice forwards to the owner's Gmail; Apps Script reads a dedicated Gmail
+label, checks an exact envelope, and matches an entire normalized SMS against a
+finite, locally reviewed catalog. It never uses an LLM, sends SMS, calls Voice
+APIs, or sends mail content to an AI service. Only explicitly disclosure-approved
+catalog text reaches GitHub. All configuration, sender/recipient details, Gmail
+IDs, attachments and unknown message bodies stay in Google. A digest of the Gmail
+message ID is the public deduplication key; identical text in a new message is a
+new alert, while retries of the same Gmail message are idempotent.
+
+Sender checks **do not authenticate the ferry**. A spoofed message containing an
+exact approved text can pass. Published records are `unverified_forward`, never
+authenticated service status. The text guard blocks obvious phone numbers,
+addresses, web links, markup and controls, but is not a general PII detector.
+Human review of every complete catalog entry is the primary disclosure gate.
+Never add free-form captures, keyword-only recognition, or templates containing
+personal details. Messages are matched with outer whitespace and CRLF normalized;
+there is no paraphrasing or guessing.
+
+Unknown messages, subscription confirmations, altered wrappers, HTML-only
+messages, attachments, multiple plain-text parts, and unrecognized wording get
+private `MadFerry/held` plus `MadFerry/processed` labels. They are never uploaded
+as artifacts, issues, PRs or logs. Review them in Gmail. To reconsider a held
+message after safe configuration changes, remove its processed label. Do not
+paste private mail, phone numbers, access tokens or account details into issues.
+
+For recognized text with uncertain interpretation, `publication: "review"`
+opens an idempotent public alert-review PR **only if** `safe_to_disclose: true`
+was explicitly set after private review. Otherwise leave the text out of the
+catalog and hold it. An alert-review PR updates only alert feeds, not schedules.
+Closing it rejects publication; retries do not reopen it. Preserve the union of
+alert history and newer current alerts if resolving a concurrent PR conflict.
+
+`schedule_change` also opens a separate **draft**, `schedule-review`-labeled proposal PR containing
+only the already disclosure-approved alert. No trip data is inferred. A human
+must verify the source, complete the actual schedule edits, run the existing
+Python validator, and use the normal manual schedule-review process. The proposal
+alone never changes schedules. Neither path writes `live.json` or overrides.
+
+## Manual setup
+
+1. Review the [Voice policy](https://support.google.com/voice/answer/9230450)
+   and [messaging limitations](https://support.google.com/voice/answer/115116).
+   Google documents forwarding under
+   [Get notifications in Gmail](https://support.google.com/voice/answer/165221?hl=en&co=GENIE.Platform=Android).
+   Enable **Messages > Forward messages to email** yourself in Google Voice.
+   This is receiving-only, not automated sending or a short-code workaround.
+   Google may reclaim inactive numbers; receiving alone is not promised to
+   prevent reclamation. Monitor Google's notices and do not automate activity.
+2. Privately inspect a genuine advisory and its complete Gmail MIME structure.
+   Confirm it contains exactly one plain-text body and can be split by an exact
+   nonempty prefix/suffix without exposing the wrapper, phone numbers, or links.
+   The exact From, To and Subject must be consistent. If they vary or the adapter
+   cannot safely isolate the text, stop; extend and test the adapter privately
+   before enabling it. An unknown real format is a blocker, not a reason to loosen
+   matching. A dedicated alert-only mailbox is preferable.
+3. In Gmail create four distinct labels: `MadFerry/input`,
+   `MadFerry/processed`, `MadFerry/held`, `MadFerry/review`. Create a narrow Gmail
+   filter applying input to candidate Voice forwards; do not label the whole inbox.
+   Filter and sender matching are candidate selection, not authenticity checks.
+   Obtain label IDs privately through Gmail API's labels list / Apps Script.
+4. Create a private standalone Apps Script project. Copy `Core.js`, `GitHub.js`
+   and `Code.js` into separate script files; copy `appsscript.json` into the
+   manifest. Enable advanced **Gmail API v1**; enable the Gmail API in the linked
+   Google Cloud project if using a standard project. Do not deploy a public web
+   app or share this project. The explicit `gmail.modify` scope grants broad
+   mailbox read/label access; it cannot be constrained to just one label.
+5. Create a fine-grained GitHub token restricted to **this repository** with
+   Contents read/write and Pull requests read/write. Store it only as the
+   `GITHUB_TOKEN` Script Property. It writes safe alert data directly to main
+   and opens review PRs; branch rules may prevent direct publishing. Do not
+   weaken branch protection silently: if an authorized bot cannot write main,
+   keep disabled and resolve that deployment decision with the maintainer.
+   A PAT push, unlike the default Actions token, can trigger the existing Pages
+   workflow. The new implementation has no GitHub Actions secret requirement.
+6. Add Script Properties below in the private project. There is deliberately no
+   deployed catalog or default sender. The JSON must be valid; all string
+   comparisons are exact. Do not configure production from the synthetic example.
+
+| Property | Value |
+|---|---|
+| `ENABLED` | Leave absent or `false` until all gates pass; then explicitly `true` |
+| `GITHUB_TOKEN` | Restricted token described above |
+| `INPUT_LABEL_ID` | ID of the input label |
+| `PROCESSED_LABEL_ID` | ID of the label named exactly `MadFerry/processed` |
+| `HELD_LABEL_ID` | ID of the private held label |
+| `REVIEW_LABEL_ID` | ID of the private review label |
+| `ENVELOPE_JSON` | Object with nonempty exact `from`, `to`, `subject`, `prefix`, `suffix` strings |
+| `CATALOG_JSON` | Array of reviewed entries described below |
+
+Each catalog entry has `match` (complete clean original SMS), `category`, `title`,
+`text` (human-reviewed cleaned summary), `publication` (`auto` or `review`),
+and explicit `safe_to_disclose: true`. `match` must include ferry/crossing context.
+The categories are `service_disruption`, `schedule_change`, `holiday`, `general`,
+and `fallback`. Fallback is a recognized and disclosure-approved text, not an
+unknown-message escape hatch. The catalog limit is 100 entries of at most 2,000
+characters per text field.
+
+Optional `starts_at` / `ends_at` must be complete UTC ISO timestamps with
+milliseconds, derived from **explicit known source information**, never guessed
+from "today", "until further notice", missing dates, or assumptions about service
+resuming. Leave null/absent unless the date and timezone are certain. Exact
+one-off dated templates must be retired; a received message at/after a rule's
+explicit end is held rather than reusing that rule. A rule is not a date parser.
+
+7. Run the offline tests first: `node --test ingestion/tests/*.test.js`
+   (Node 22 or later; no packages). These use synthetic mail and mocked APIs.
+   Then explicitly enable and run `ferryPoll` manually in your private project,
+   accepting Google's authorization only after checking the scopes. Confirm
+   approved content only, private holds, duplicate retry, GitHub writes and Pages
+   deployment. No live authorization or end-to-end testing was done by this PR.
+8. Run `installFerryTrigger` manually to install one one-minute trigger. It
+   refuses duplicates. Monitor the Apps Script execution dashboard, Gmail holds,
+   GitHub Actions/Pages and the public health endpoint, including failure alerts
+   Google sends to the trigger owner. Do not declare operational until these
+   checks and runtime measurements succeed.
+
+## Public contract: version 1
+
+All paths below are relative to the existing public feed root, whose current
+`v1` prefix is `https://noahwelter.github.io/MadFerry-data/v1/`.
+Timestamps are UTC ISO-8601 with milliseconds. `generated_at` starts as null
+before the first real successful poll. JSON strings are plain text; consumers
+must render them as text, not HTML.
+
+- `alerts.json`: `{schema_version:1, generated_at, alerts:[...]}`.
+  Alert fields are `id` (opaque stable 64-character lowercase hex),
+  `category`, `title`, `text`, `original_text`, `received_at` (Gmail reception,
+  **not** guaranteed SMS send time), `published_at` (first automatic publication
+  or review proposal time), nullable `starts_at`, nullable `ends_at`,
+  `source:{type:"google_voice_sms",name:"Madeline Island Ferry SMS",url:"https://madferry.com/"}`,
+  and `verification:"unverified_forward"`. In a merged review PR the recorded
+  proposal time can precede actual availability; it is not the merge timestamp.
+  `original_text` is only the matched, whitespace-cleaned SMS, not the email.
+- `alerts/index.json`: `{schema_version:1, generated_at, archives:[{month,path,count,updated_at}]}`.
+  Month keys are `YYYY-MM`, newest first, by `received_at`.
+  Paths such as `alerts/history/2026-12.json` resolve relative to the `v1/` root
+  (not relative to `alerts/`). Refresh this small index; fetch only changed
+  `updated_at` months or fetch history on demand. HTTP conditional GETs can
+  further reduce transfer. After initialization, heartbeat-only commits change
+  health, not feed `generated_at` or archive `updated_at`, avoiding unnecessary
+  feed churn and review conflicts. The current and index documents are small at expected SMS volume;
+  no full-history download is needed at app launch.
+- `alerts/history/YYYY-MM.json`: `{schema_version:1,month,alerts:[...]}`.
+  All published history, including ended alerts, is retained in month files and
+  Git. Never prune months to fix stale current alerts. At unexpected volume,
+  archive size can exceed GitHub Contents API's supported inline encoding; this
+  fails closed rather than silently dropping history and needs a new shard
+  contract/version. Unknown/held mail is not public history.
+- `alerts/health.json`: `{schema_version:1,state,last_attempt_at,last_success_at,stale_after_seconds:300,publication_enabled,last_error_code}`.
+  State is `not_configured`, `ok`, `backlog`, or `error`.
+  Error code is null, a safe configuration/validation code (such as
+  `invalid_envelope`), an HTTP status code such as `github_http_403`, or generic
+  `poll_failed`; raw provider responses and private error details are never logged.
+  Successful empty-inbox polls still advance health at most every two minutes.
+  This is a **coalesced** checker heartbeat, not a per-minute event log. Error
+  updates preserve last success. If Gmail fails before GitHub is configured, or
+  GitHub itself is down, health cannot update: clients must check timestamp age.
+
+Consumers must independently discard explicit ended alerts from current view,
+even if the checker stopped before cleaning `alerts.json`. An unknown end remains
+null indefinitely, not "resolved". Mark undated alerts potentially outdated after
+24 hours from `received_at`; never infer resumed ferry service or alter trips.
+Fetch full history on demand. A future `starts_at` is an upcoming notice, not
+evidence of a present disruption.
+
+Treat null, invalid, future or more-than-300-second-old `last_success_at` as stale;
+anything other than `state: "ok"` is unhealthy even with a recent success. Missing
+or failed health fetch is unknown/unhealthy, not healthy by default. `isStale` in
+`Core.js` is the reference timestamp logic. Recent `ok` means only that the Gmail
+query completed and a snapshot committed. It cannot prove upstream SMS delivery,
+sender authenticity, absence of held alerts, or successful Pages deployment.
+
+## Operations, limits and recovery
+
+As checked on 2026-12-22, Google documents
+[one-minute installable triggers](https://developers.google.com/apps-script/guides/triggers/installable)
+and consumer [daily quotas](https://developers.google.com/apps-script/guides/services/quotas)
+of 90 minutes trigger runtime, 20,000 mail read/write operations and 20,000 URL
+Fetch calls. These can change and are shared with other scripts. At 1,440 polls
+per day the average runtime budget is just **3.75 seconds per poll**. The baseline
+lists one label and verifies one label name per poll; every other poll also
+makes about seven GitHub requests. Mail bursts add reads, labels, archives and
+PR calls. **Feasibility of sustained one-minute operation is not established by
+offline tests.** Measure a full day with the real account before promising it.
+If quotas/runtime cannot sustain it, stop, report degraded health and revisit
+cadence/hosting; do not add billing, paid AI or silently claim one-minute service.
+
+The two-minute heartbeat can generate roughly **720 commits and Pages workflows
+per day**, even without SMS. The present design favors truthful static health
+over low commit/deploy volume; review this operational cost before enabling.
+GitHub provides free standard Actions usage for public repositories, but
+[API limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api),
+secondary content-creation limits, Actions availability, deployment latency,
+shared quotas and future policy changes still apply. Polling approximately each
+minute is not an end-to-end one-minute delivery SLA. Pages/CDN delay can briefly
+make a working checker appear stale. Never equate a commit with a deployed page.
+This script does not use or require the existing scraper's paid-capable LLM key.
+
+A script lock prevents overlapping polls. Each poll handles at most 20 messages
+and reports `backlog` when more remain; a sustained flood requires intervention,
+not broader inbox access or unbounded processing. Held messages are acknowledged
+individually so a new message on the same thread is still processed. Messages
+are neither deleted, marked read, moved, nor automatically replied to. Removing
+input from private mail and reviewing labels is an owner's decision.
+
+GitHub writes a single tree/commit and advances main only fast-forward; concurrent
+scraper/reviewer updates fail instead of overwriting them. Pending mail retries
+next poll; archive deduplication preserves first publication. A successful commit
+followed by a label failure also safely retries. Review branch creation followed
+by PR failure is recovered on retry. Do not delete pending review branches or
+their PRs while processing; closed PRs are an intentional rejected decision.
+Public PRs/branches are disclosure, even before merge. Never use review PRs as a
+privacy queue.
+
+To disable: delete the `ferryPoll` trigger and set `ENABLED=false`; manually set
+public health to `not_configured` with `publication_enabled:false`, preserving
+last-success timestamps for audit. If that cannot publish, the independent stale
+check will age out. Revoke the GitHub token and Google's script authorization when
+retiring it. Keep existing archives. If private content is ever disclosed, stop
+ingestion immediately and follow GitHub's sensitive-data removal process; deleting
+only the latest JSON does not remove Git history, public PRs, forks or caches.
