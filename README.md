@@ -9,12 +9,17 @@ The public feed is hosted at
 
 - [`v1/schedule.json`](https://noahwelter.github.io/MadFerry-data/v1/schedule.json)
 - [`v1/live.json`](https://noahwelter.github.io/MadFerry-data/v1/live.json)
+- [`v1/alerts.json`](https://noahwelter.github.io/MadFerry-data/v1/alerts.json)
 
 The coordinator fetches the official pages, validates extracted schedules and
 archives extraction records to retain seasons when source images disappear.
 GitHub Actions runs it daily at 10:15 UTC. Live status is committed directly;
 schedule changes require review in a pull request before publication. Extraction
-problems are reported in an issue. GitHub Pages publishes the two feed files.
+problems are reported in an issue. GitHub Pages publishes the versioned feed files.
+The separate [SMS alert ingestion](ingestion/README.md) is disabled until manually
+configured and authorized; its empty feed does not mean there are no ferry alerts.
+Checker health uses an optional read-only Apps Script endpoint; idle polls do
+not create commits or Pages deployments.
 
 ## Configuration
 
