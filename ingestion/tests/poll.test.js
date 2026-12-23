@@ -4,6 +4,7 @@ const vm = require("node:vm");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const Alerts = require("../Core.js");
 
 const now = "2026-12-22T18:00:00.000Z";
 const envelope = {
@@ -24,13 +25,11 @@ function harness(options = {}) {
   };
   const stored = {
     "alerts.json": { schema_version: 1, alerts: [] },
-    "alerts/index.json": { schema_version: 1, archives: [] },
-    "alerts/health.json": {
-      schema_version: 1, state: "not_configured", last_attempt_at: null, last_success_at: null,
-      publication_enabled: false, last_error_code: null, stale_after_seconds: 300
-    }
+    "alerts/index.json": { schema_version: 1, archives: [] }
   };
   const sent = [], reviews = [], schedules = [], acknowledged = [], logs = [];
+  const propertyReads = [], propertyWrites = [], githubCalls = [];
+  let clock = now;
   let publishes = 0;
   const encode = text => Buffer.from(text).toString("base64url");
   const payload = {
@@ -39,11 +38,30 @@ function harness(options = {}) {
     headers: ["from", "to", "subject"].map(name => ({ name, value: envelope[name] }))
   };
   const context = vm.createContext({
-    Date: class extends Date { constructor(...args) { super(...(args.length ? args : [now])); } },
+    Date: class extends Date { constructor(...args) { super(...(args.length ? args : [clock])); } },
     console: { error: value => logs.push(value) },
     PropertiesService: { getScriptProperties: () => ({
-      getProperty: key => props[key], setProperty: (key, value) => { props[key] = value; }
+      getProperties: () => { propertyReads.push("*"); return { ...props }; },
+      getProperty: key => {
+        propertyReads.push(key);
+        if (options.failPropertyRead) throw new Error("private provider failure");
+        return props[key];
+      },
+      setProperty: (key, value) => {
+        if (options.failPropertyWrite) throw new Error("private provider failure");
+        propertyWrites.push(key);
+        props[key] = value;
+      },
+      setProperties: values => {
+        if (options.failPropertyWrite) throw new Error("private provider failure");
+        propertyWrites.push(...Object.keys(values));
+        Object.assign(props, values);
+      }
     }) },
+    ContentService: {
+      MimeType: { JSON: "application/json" },
+      createTextOutput: text => ({ setMimeType: mimeType => ({ text, mimeType }) })
+    },
     Utilities: {
       DigestAlgorithm: { SHA_256: "sha256" },
       computeDigest: (_, text) => [...crypto.createHash("sha256").update(text).digest()],
@@ -69,7 +87,9 @@ function harness(options = {}) {
         }
       }
     } },
-    ferryGitHub: () => ({
+    ferryGitHub: () => {
+      githubCalls.push("create");
+      return {
       head: () => ({ sha: "snapshot", tree: "tree" }),
       read: name => JSON.parse(JSON.stringify(stored[name])),
       publish: (_, files) => {
@@ -83,13 +103,17 @@ function harness(options = {}) {
         reviews.push(files);
       },
       scheduleReview: (_, alert) => schedules.push(alert)
-    })
+      };
+    }
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../Core.js"), "utf8") + "\n" +
     fs.readFileSync(path.join(__dirname, "../Code.js"), "utf8"), context);
   return {
     poll: () => vm.runInContext("ferryPollLocked()", context),
-    context, props, stored, sent, reviews, schedules, acknowledged, logs, payload
+    health: () => JSON.parse(vm.runInContext("doGet()", context).text),
+    advance: value => { clock = value; },
+    context, props, stored, sent, reviews, schedules, acknowledged, logs, payload,
+    propertyReads, propertyWrites, githubCalls
   };
 }
 
@@ -100,18 +124,19 @@ test("disabled-by-default poll makes no Gmail or GitHub changes", () => {
   assert.equal(h.acknowledged.length, 0);
 });
 
-test("private hold only publishes generic health, never message or mailbox IDs", () => {
+test("private hold updates only safe stored health, never GitHub or mail fields", () => {
   const privateText = "Personal private note: phone +1 555 123 4567";
   const h = harness({ body: privateText });
   h.poll();
-  const publicBytes = JSON.stringify(h.sent);
+  const publicBytes = JSON.stringify(h.health());
   for (const text of [privateText, "private-gmail", "@", "synthetic-secret"]) {
     assert.equal(publicBytes.includes(text), false);
   }
   assert.deepEqual([...h.acknowledged[0].body.addLabelIds], ["processed", "held"]);
-  assert.equal(h.stored["alerts/health.json"].state, "ok");
+  assert.equal(h.health().state, "ok");
   h.poll();
-  assert.equal(h.sent.length, 1);
+  assert.equal(h.sent.length, 0);
+  assert.equal(h.githubCalls.length, 0);
   assert.equal(h.acknowledged.length, 2);
 });
 
@@ -123,6 +148,8 @@ test("safe automatic publication and ack are durable and retry-idempotent", () =
   assert.equal(h.stored["alerts/history/2026-12.json"].alerts.length, 1);
   assert.equal(h.stored["alerts/index.json"].archives[0].count, 1);
   assert.equal(h.acknowledged.length, 2);
+  assert.equal(h.sent.length, 1);
+  assert.equal(h.sent[0]["alerts/health.json"], undefined);
 });
 
 test("public review contains only approved text and stays out of current until merge", () => {
@@ -131,6 +158,7 @@ test("public review contains only approved text and stays out of current until m
   assert.equal(h.reviews.length, 1);
   assert.equal(h.reviews[0]["alerts.json"].alerts[0].original_text, rule.match);
   assert.equal(h.stored["alerts.json"].alerts.length, 0);
+  assert.equal(h.sent.length, 0);
   assert.deepEqual([...h.acknowledged[0].body.addLabelIds], ["processed", "review"]);
 });
 
@@ -140,8 +168,8 @@ test("failed publish or PR leaves mail pending; failure details never escape", (
     const h = harness(options);
     assert.throws(h.poll, /^Error: ferry_poll_failed$/);
     assert.equal(h.acknowledged.length, 0);
-    assert.equal(h.stored["alerts/health.json"].state, "error");
-    assert.equal(h.stored["alerts/health.json"].last_success_at, null);
+    assert.equal(h.health().state, "error");
+    assert.equal(h.health().last_success_at, null);
     assert.equal(JSON.stringify(h.sent).includes("private provider"), false);
     assert.equal(h.logs.join("").includes("private provider"), false);
   }
@@ -151,24 +179,92 @@ test("backlog is explicit, bounded to twenty messages, and not a healthy empty i
   const h = harness({ count: 21, backlog: true });
   h.poll();
   assert.equal(h.acknowledged.length, 20);
-  assert.equal(h.stored["alerts/health.json"].state, "backlog");
+  assert.equal(h.health().state, "backlog");
 });
 
-test("heartbeat updates even with no messages and coalesces within two minutes", () => {
+test("a full day of empty polls has zero GitHub calls, commits or Pages-triggering writes", () => {
   const h = harness({ noMessages: true });
-  h.poll();
-  h.poll();
-  assert.equal(h.sent.length, 1);
-  assert.equal(h.stored["alerts/health.json"].last_success_at, now);
+  let time;
+  for (let minute = 0; minute < 1440; minute++) {
+    time = new Date(Date.parse(now) + minute * 60000).toISOString();
+    h.advance(time);
+    h.poll();
+  }
+  assert.equal(h.githubCalls.length, 0);
+  assert.equal(h.sent.length, 0);
+  assert.equal(h.health().last_success_at, time);
+  assert.equal(Alerts.isStale(h.health(), time), false);
 });
 
-test("due heartbeat does not rewrite unchanged current/index or conflict with alert review", () => {
+test("reading health never advances checker time, invokes Gmail/GitHub, or echoes parameters", () => {
   const h = harness({ noMessages: true });
   h.poll();
-  h.props.LAST_HEARTBEAT = "2026-12-22T17:00:00.000Z";
+  const writes = h.propertyWrites.length;
+  const reads = h.propertyReads.length;
+  h.context.Gmail = null;
+  h.advance("2026-12-23T18:00:00.000Z");
+  const output = vm.runInContext('doGet({parameter:{GITHUB_TOKEN:"exfiltrate",callback:"echo"}})', h.context);
+  assert.equal(output.mimeType, "application/json");
+  const health = JSON.parse(output.text);
+  assert.deepEqual(Object.keys(health).sort(), [
+    "schema_version", "state", "last_attempt_at", "last_success_at",
+    "stale_after_seconds", "publication_enabled", "last_error_code"
+  ].sort());
+  assert.equal(health.last_success_at, now);
+  assert.equal(Alerts.isStale(health, "2026-12-23T18:00:00.000Z"), true);
+  assert.equal(h.propertyWrites.length, writes);
+  assert.deepEqual(h.propertyReads.slice(reads), ["PUBLIC_HEALTH_JSON", "ENABLED"]);
+  assert.equal(h.githubCalls.length, 0);
+  assert.equal(output.text.includes("exfiltrate"), false);
+  assert.equal(output.text.includes("synthetic"), false);
+});
+
+test("Gmail failures retain last real success and do not write failure commits", () => {
+  const h = harness({ noMessages: true });
   h.poll();
-  assert.equal(h.sent.length, 2);
-  assert.deepEqual(Object.keys(h.sent[1]), ["alerts/health.json"]);
+  h.advance("2026-12-22T18:01:00.000Z");
+  h.context.Gmail.Users.Messages.list = () => { throw new Error("private mailbox details"); };
+  assert.throws(h.poll, /ferry_poll_failed/);
+  const health = h.health();
+  assert.equal(health.state, "error");
+  assert.equal(health.last_attempt_at, "2026-12-22T18:01:00.000Z");
+  assert.equal(health.last_success_at, now);
+  assert.equal(h.githubCalls.length, 0);
+  assert.equal(h.logs.join("").includes("private mailbox"), false);
+});
+
+test("uninitialized, disabled and inaccessible health cannot report a successful checker", () => {
+  const h = harness();
+  assert.equal(h.health().state, "error");
+  assert.equal(h.health().last_success_at, null);
+  h.props.ENABLED = "false";
+  assert.equal(h.health().state, "not_configured");
+  assert.equal(h.health().publication_enabled, false);
+  const inaccessible = harness({ failPropertyRead: true });
+  assert.equal(inaccessible.health().state, "error");
+  assert.equal(inaccessible.health().last_error_code, "health_unavailable");
+});
+
+test("public health allowlists fields and rejects corrupted stored state", () => {
+  const h = harness({ noMessages: true });
+  h.poll();
+  const value = JSON.parse(h.props.PUBLIC_HEALTH_JSON);
+  h.props.PUBLIC_HEALTH_JSON = JSON.stringify({
+    ...value, GITHUB_TOKEN: "private token", original_text: "unrelated private text"
+  });
+  assert.equal(JSON.stringify(h.health()).includes("private"), false);
+  h.props.PUBLIC_HEALTH_JSON = '{"state":"ok","secret":"private"}';
+  assert.equal(h.health().state, "error");
+  assert.equal(h.health().last_error_code, "invalid_health");
+  assert.equal(h.health().last_success_at, null);
+});
+
+test("property write failures never manufacture success or send health through GitHub", () => {
+  const h = harness({ noMessages: true, failPropertyWrite: true });
+  assert.throws(h.poll, /ferry_poll_failed/);
+  assert.equal(h.health().last_success_at, null);
+  assert.equal(h.health().state, "error");
+  assert.equal(h.githubCalls.length, 0);
 });
 
 test("broken acknowledgement retries without losing already published alert", () => {

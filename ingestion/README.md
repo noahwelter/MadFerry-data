@@ -75,8 +75,9 @@ alone never changes schedules. Neither path writes `live.json` or overrides.
 4. Create a private standalone Apps Script project. Copy `Core.js`, `GitHub.js`
    and `Code.js` into separate script files; copy `appsscript.json` into the
    manifest. Enable advanced **Gmail API v1**; enable the Gmail API in the linked
-   Google Cloud project if using a standard project. Do not deploy a public web
-   app or share this project. The explicit `gmail.modify` scope grants broad
+   Google Cloud project if using a standard project. Do not share the editor
+   project. Only the read-only health handler described below may be published.
+   The explicit `gmail.modify` scope grants broad
    mailbox read/label access; it cannot be constrained to just one label.
 5. Create a fine-grained GitHub token restricted to **this repository** with
    Contents read/write and Pull requests read/write. Store it only as the
@@ -108,6 +109,8 @@ The categories are `service_disruption`, `schedule_change`, `holiday`, `general`
 and `fallback`. Fallback is a recognized and disclosure-approved text, not an
 unknown-message escape hatch. The catalog limit is 100 entries of at most 2,000
 characters per text field.
+The entire `CATALOG_JSON` property must also fit Google's **9 KB per-value**
+limit; the entry count is not a promise that 100 long templates will fit.
 
 Optional `starts_at` / `ends_at` must be complete UTC ISO timestamps with
 milliseconds, derived from **explicit known source information**, never guessed
@@ -122,7 +125,27 @@ explicit end is held rather than reusing that rule. A rule is not a date parser.
    accepting Google's authorization only after checking the scopes. Confirm
    approved content only, private holds, duplicate retry, GitHub writes and Pages
    deployment. No live authorization or end-to-end testing was done by this PR.
-8. Run `installFerryTrigger` manually to install one one-minute trigger. It
+8. For public checker health, manually deploy this project's `doGet` handler as
+   an Apps Script **Web app**, executing as the owner, with **Anyone** access
+   (including signed-out clients). Follow Google's
+   [web app](https://developers.google.com/apps-script/guides/web) and
+   [JSON Content Service](https://developers.google.com/apps-script/guides/content)
+   documentation. The handler ignores all request parameters, cannot trigger
+   polling, and returns only allowlisted health fields; it never exposes OAuth
+   tokens, properties, Gmail data or configuration. There is no `doPost` handler.
+   Public code still executes under the owner's authority: review it before
+   deployment. Do not share editor access or use the editor-only `/dev` URL.
+   Verify the `/exec` URL signed out, including stale, disabled and error states.
+   If anonymous access is unavailable under the account's policies, keep the
+   feature disabled rather than asking consumers to authorize Gmail access.
+   **No deployment or authorization is performed by this repository.**
+9. In a one-time manually reviewed repository change, set `checker_url` in
+   `data/v1/alerts/health.json` to the verified
+   `https://script.google.com/macros/s/<deployment-id>/exec` URL. This URL is public,
+   not a secret. The static document is a discovery descriptor, not a heartbeat.
+   Its initial null URL and `not_configured` state must not be changed to `ok`
+   merely because a URL was entered. Consumers fetch live health separately.
+10. Run `installFerryTrigger` manually to install one one-minute trigger. It
    refuses duplicates. Monitor the Apps Script execution dashboard, Gmail holds,
    GitHub Actions/Pages and the public health endpoint, including failure alerts
    Google sends to the trigger owner. Do not declare operational until these
@@ -132,8 +155,9 @@ explicit end is held rather than reusing that rule. A rule is not a date parser.
 
 All paths below are relative to the existing public feed root, whose current
 `v1` prefix is `https://noahwelter.github.io/MadFerry-data/v1/`.
-Timestamps are UTC ISO-8601 with milliseconds. `generated_at` starts as null
-before the first real successful poll. JSON strings are plain text; consumers
+Timestamps are UTC ISO-8601 with milliseconds. Feed `generated_at` starts as null
+before the first real content publication, not before the first empty poll.
+JSON strings are plain text; consumers
 must render them as text, not HTML.
 
 - `alerts.json`: `{schema_version:1, generated_at, alerts:[...]}`.
@@ -150,9 +174,8 @@ must render them as text, not HTML.
   Paths such as `alerts/history/2026-12.json` resolve relative to the `v1/` root
   (not relative to `alerts/`). Refresh this small index; fetch only changed
   `updated_at` months or fetch history on demand. HTTP conditional GETs can
-  further reduce transfer. After initialization, heartbeat-only commits change
-  health, not feed `generated_at` or archive `updated_at`, avoiding unnecessary
-  feed churn and review conflicts. The current and index documents are small at expected SMS volume;
+  further reduce transfer. Empty polls and health reads do not touch GitHub,
+  feed `generated_at`, or archive `updated_at`. The current and index documents are small at expected SMS volume;
   no full-history download is needed at app launch.
 - `alerts/history/YYYY-MM.json`: `{schema_version:1,month,alerts:[...]}`.
   All published history, including ended alerts, is retained in month files and
@@ -160,18 +183,39 @@ must render them as text, not HTML.
   archive size can exceed GitHub Contents API's supported inline encoding; this
   fails closed rather than silently dropping history and needs a new shard
   contract/version. Unknown/held mail is not public history.
-- `alerts/health.json`: `{schema_version:1,state,last_attempt_at,last_success_at,stale_after_seconds:300,publication_enabled,last_error_code}`.
+- `alerts/health.json`: `{schema_version:1,state,last_attempt_at,last_success_at,stale_after_seconds:300,publication_enabled,last_error_code,checker_url:null|string}`.
+  This is a static discovery document. `checker_url` is an additive optional v1
+  field, initially null. If present, it must be a reviewed HTTPS Apps Script
+  `/macros/s/<deployment-id>/exec` URL. Fetch it once per refresh, follow Google's
+  redirect to `script.googleusercontent.com`, and validate the returned JSON
+  using the same health schema (without needing a nested `checker_url`).
+  Only the live response is authoritative when a checker URL is configured;
+  if it fails, reports a login page, or has invalid data, report health unknown,
+  never use the static descriptor as a fresh success or follow nested pointers.
+  With no URL, the initial static `not_configured`/null timestamps remain truthful.
+  Older clients that ignore the field will conservatively see unknown health.
+  Native HTTP clients must follow redirects; browser CORS behavior needs separate
+  deployment testing. Do not add JSONP or execute returned text as JavaScript.
+  The dynamic response is
+  `{schema_version:1,state,last_attempt_at,last_success_at,stale_after_seconds:300,publication_enabled,last_error_code}`.
   State is `not_configured`, `ok`, `backlog`, or `error`.
   Error code is null, a safe configuration/validation code (such as
   `invalid_envelope`), an HTTP status code such as `github_http_403`, or generic
   `poll_failed`; raw provider responses and private error details are never logged.
-  Successful empty-inbox polls still advance health at most every two minutes.
-  This is a **coalesced** checker heartbeat, not a per-minute event log. Error
-  updates preserve last success. If Gmail fails before GitHub is configured, or
-  GitHub itself is down, health cannot update: clients must check timestamp age.
+  Successful polls, including empty inboxes, store fresh health in Script
+  Properties after required publication and Gmail acknowledgements succeed.
+  A poll records `poll_incomplete` before work and preserves the previous success
+  until completion; known failures record a safe error code locally, without a
+  failure commit. `doGet` only reads that state. A read, deployment or HTTP request
+  **never manufactures a success timestamp**. Disabled, absent, malformed or
+  inaccessible state is not healthy. A killed/exhausted trigger cannot finish
+  its stored attempt; consumers must independently check age and state.
 
-Consumers must independently discard explicit ended alerts from current view,
-even if the checker stopped before cleaning `alerts.json`. An unknown end remains
+Consumers must independently discard explicit ended alerts from current view.
+The current file is the last published content snapshot, not an idle clock:
+explicit ended alerts are pruned on the next content update, with no expiry-only
+or heartbeat commits. They disappear from the app's current view at `ends_at`
+even while ingestion is idle or stopped. An unknown end remains
 null indefinitely, not "resolved". Mark undated alerts potentially outdated after
 24 hours from `received_at`; never infer resumed ferry service or alter trips.
 Fetch full history on demand. A future `starts_at` is an upcoming notice, not
@@ -181,7 +225,9 @@ Treat null, invalid, future or more-than-300-second-old `last_success_at` as sta
 anything other than `state: "ok"` is unhealthy even with a recent success. Missing
 or failed health fetch is unknown/unhealthy, not healthy by default. `isStale` in
 `Core.js` is the reference timestamp logic. Recent `ok` means only that the Gmail
-query completed and a snapshot committed. It cannot prove upstream SMS delivery,
+query completed and any required alert publications/reviews and acknowledgements
+succeeded. Idle success does not probe GitHub credentials or availability.
+It cannot prove upstream SMS delivery,
 sender authenticity, absence of held alerts, or successful Pages deployment.
 
 ## Operations, limits and recovery
@@ -191,24 +237,49 @@ As checked on 2026-12-22, Google documents
 and consumer [daily quotas](https://developers.google.com/apps-script/guides/services/quotas)
 of 90 minutes trigger runtime, 20,000 mail read/write operations and 20,000 URL
 Fetch calls. These can change and are shared with other scripts. At 1,440 polls
-per day the average runtime budget is just **3.75 seconds per poll**. The baseline
-lists one label and verifies one label name per poll; every other poll also
-makes about seven GitHub requests. Mail bursts add reads, labels, archives and
-PR calls. **Feasibility of sustained one-minute operation is not established by
+per day the average runtime budget is just **3.75 seconds per poll**. The idle
+baseline lists one label and verifies one label name, batches configuration
+reads, and stores local health. **There are no idle GitHub requests, commits,
+Pages runs or URL Fetch calls**, including on known Gmail/configuration failures.
+An offline regression simulates all 1,440 daily polls and verifies zero GitHub
+activity while success timestamps advance only on completed polls. This proves
+the removed work, **not real Google latency or daily quota feasibility**.
+Mail bursts add reads, labels, archives and PR calls.
+**Feasibility of sustained one-minute operation is not established by
 offline tests.** Measure a full day with the real account before promising it.
 If quotas/runtime cannot sustain it, stop, report degraded health and revisit
 cadence/hosting; do not add billing, paid AI or silently claim one-minute service.
 
-The two-minute heartbeat can generate roughly **720 commits and Pages workflows
-per day**, even without SMS. The present design favors truthful static health
-over low commit/deploy volume; review this operational cost before enabling.
+The original two-minute static heartbeat would have caused roughly 720 idle
+commits/Pages runs per day. It has been removed. GitHub now changes only for
+actual safe alert content or disclosure-approved review proposals; retrying an
+already published alert does not create another main-branch commit.
+The health endpoint needs no new paid service or billing account, but is not
+unlimited: Google also documents 50,000 daily Properties read/write operations
+and 30 simultaneous executions per user. Each health request reads two properties;
+polling, other scripts and public traffic share relevant account quotas. Fetch
+health on demand while viewing alerts, coalesce requests in the client, and test
+real traffic. Unavailable, cached-old, rate-limited or denied responses are
+unknown/stale, not healthy. Do not promise arbitrary audience scale.
+
 GitHub provides free standard Actions usage for public repositories, but
 [API limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api),
 secondary content-creation limits, Actions availability, deployment latency,
 shared quotas and future policy changes still apply. Polling approximately each
-minute is not an end-to-end one-minute delivery SLA. Pages/CDN delay can briefly
-make a working checker appear stale. Never equate a commit with a deployed page.
+minute is not an end-to-end one-minute delivery SLA. A fresh dynamic checker
+does not prove Pages has deployed a newly committed alert. Never equate a commit
+with a deployed page.
 This script does not use or require the existing scraper's paid-capable LLM key.
+
+**Remaining rollout gate:** measure a full day of trigger runtime, Gmail/API
+operations, Properties usage, and on-demand health traffic in the real account.
+No live measurements exist yet, and authorization is intentionally not automated.
+If the 3.75-second average budget or anonymous health delivery cannot be met, the
+free approximately-one-minute requirement remains blocked. Feasible conditional
+alternatives are a user-approved slower cadence with an explicitly revised
+freshness contract, or the same polling/health design on an already-owned
+always-on host if one is available. Neither is silently selected here. Do not
+hide quota exhaustion by extending timestamps or add paid services.
 
 A script lock prevents overlapping polls. Each poll handles at most 20 messages
 and reports `backlog` when more remain; a sustained flood requires intervention,
@@ -226,10 +297,12 @@ their PRs while processing; closed PRs are an intentional rejected decision.
 Public PRs/branches are disclosure, even before merge. Never use review PRs as a
 privacy queue.
 
-To disable: delete the `ferryPoll` trigger and set `ENABLED=false`; manually set
-public health to `not_configured` with `publication_enabled:false`, preserving
-last-success timestamps for audit. If that cannot publish, the independent stale
-check will age out. Revoke the GitHub token and Google's script authorization when
+To disable: delete the `ferryPoll` trigger and set `ENABLED=false`; the dynamic
+endpoint immediately reports `not_configured` with `publication_enabled:false`,
+preserving last-success timestamps for audit. Do not delete the stored snapshot
+to fake a fresh state. If the endpoint is unavailable, the independent stale
+check will age out. Retire the public web deployment and remove its static
+`checker_url` when appropriate. Revoke the GitHub token and Google's authorization when
 retiring it. Keep existing archives. If private content is ever disclosed, stop
 ingestion immediately and follow GitHub's sensitive-data removal process; deleting
 only the latest JSON does not remove Git history, public PRs, forks or caches.

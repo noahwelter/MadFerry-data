@@ -89,7 +89,7 @@ test("archives retain ended alerts and dedupe retries without replacing original
   assert.equal(retry["alerts/index.json"].archives[0].updated_at, now);
 });
 
-test("heartbeat removes exact-ended current alerts without inferring end of undated alerts", () => {
+test("feed refresh removes exact-ended alerts without inferring end of undated alerts", () => {
   const { index } = empty();
   const alert = classify().alert;
   const files = Alerts.updateFeed({ schema_version: 1, alerts: [

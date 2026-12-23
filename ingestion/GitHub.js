@@ -43,7 +43,7 @@ function ferryGitHub(token, repository) {
     return request("post", "/git/commits", { message, tree, parents: [base.sha] }).sha;
   }
   function publish(base, files) {
-    const sha = commit(base, files, "Update ferry SMS alerts and checker health");
+    const sha = commit(base, files, "Update ferry SMS alerts");
     // Non-fast-forward updates fail; never overwrite a concurrent schedule/alert update.
     request("patch", "/git/refs/heads/main", { sha, force: false });
   }

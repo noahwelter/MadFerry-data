@@ -18,6 +18,8 @@ schedule changes require review in a pull request before publication. Extraction
 problems are reported in an issue. GitHub Pages publishes the versioned feed files.
 The separate [SMS alert ingestion](ingestion/README.md) is disabled until manually
 configured and authorized; its empty feed does not mean there are no ferry alerts.
+Checker health uses an optional read-only Apps Script endpoint; idle polls do
+not create commits or Pages deployments.
 
 ## Configuration
 
