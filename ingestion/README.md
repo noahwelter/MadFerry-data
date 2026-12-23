@@ -14,9 +14,10 @@ Until a real message can be reviewed privately and confidently, keep it held.
 
 Google Voice forwards to the owner's Gmail; Apps Script reads a dedicated Gmail
 label, checks an exact envelope, and matches an entire normalized SMS against a
-finite, locally reviewed catalog. It never uses an LLM, sends SMS, calls Voice
-APIs, or sends mail content to an AI service. Only explicitly disclosure-approved
-catalog text reaches GitHub. All configuration, sender/recipient details, Gmail
+finite, locally reviewed catalog. With `PUBLISH_UNLISTED=true` it also publishes
+other text from that exact envelope, as described below. It never uses an LLM, sends SMS, calls Voice
+APIs, or sends mail content to an AI service. Only disclosure-approved
+catalog text, or unlisted text that passes the automatic checks, reaches GitHub. All configuration, sender/recipient details, Gmail
 IDs, attachments and unknown message bodies stay in Google. A digest of the Gmail
 message ID is the public deduplication key; identical text in a new message is a
 new alert, while retries of the same Gmail message are idempotent.
@@ -25,13 +26,35 @@ Sender checks **do not authenticate the ferry**. A spoofed message containing an
 exact approved text can pass. Published records are `unverified_forward`, never
 authenticated service status. The text guard blocks obvious phone numbers,
 addresses, web links, markup and controls, but is not a general PII detector.
-Human review of every complete catalog entry is the primary disclosure gate.
-Never add free-form captures, keyword-only recognition, or templates containing
+Human review of every complete catalog entry is the primary disclosure gate
+unless `PUBLISH_UNLISTED` is on. Never add free-form captures, keyword-only recognition, or templates containing
 personal details. Messages are matched with outer whitespace and CRLF normalized;
 there is no paraphrasing or guessing.
 
+### Publishing unlisted texts
+
+`PUBLISH_UNLISTED` is off unless set to exactly `true`. When on, a text that
+matches the exact envelope but no active catalog entry is published word for
+word, without a person reading it first. It is titled "Ferry text alert", filed
+as `general`, and has no start or end time: nothing is guessed from the wording,
+and it never changes status or schedules. Catalog entries still take priority,
+including `review` entries, so use one to give known wording a better title.
+
+A text is held instead if it contains a link, web address, email address, phone
+number, long run of digits, markup or control characters, or looks like a
+sign-up, subscription or access-code message. These checks are pattern matching:
+they can miss private details such as a name, and can hold a genuine alert (for
+example one that includes a phone number or a date written `12-24-2026`), so check
+`MadFerry/held` regularly. **A spoofed message with the expected envelope would be
+published.** Turn this on only after the envelope has been verified against real
+messages, and only for a mailbox label that receives nothing but ferry texts.
+
+To correct a published text, edit both `alerts.json` and its monthly history file.
+To go back to approved texts only, remove the property.
+
 Unknown messages, subscription confirmations, altered wrappers, HTML-only
-messages, attachments, multiple plain-text parts, and unrecognized wording get
+messages, attachments, multiple plain-text parts, and unrecognized wording (when
+`PUBLISH_UNLISTED` is off) get
 private `MadFerry/held` plus `MadFerry/processed` labels. They are never uploaded
 as artifacts, issues, PRs or logs. Review them in Gmail. To reconsider a held
 message after safe configuration changes, remove its processed label. Do not
@@ -100,7 +123,8 @@ alone never changes schedules. Neither path writes `live.json` or overrides.
 | `HELD_LABEL_ID` | ID of the private held label |
 | `REVIEW_LABEL_ID` | ID of the private review label |
 | `ENVELOPE_JSON` | Object with nonempty exact `from`, `to`, `subject`, `prefix`, `suffix` strings |
-| `CATALOG_JSON` | Array of reviewed entries described below |
+| `CATALOG_JSON` | Array of reviewed entries described below; may be empty only when `PUBLISH_UNLISTED` is `true` |
+| `PUBLISH_UNLISTED` | Optional. Exactly `true` publishes unlisted texts that pass the checks above |
 
 Each catalog entry has `match` (complete clean original SMS), `category`, `title`,
 `text` (human-reviewed cleaned summary), `publication` (`auto` or `review`),

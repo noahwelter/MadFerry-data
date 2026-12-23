@@ -119,3 +119,55 @@ test("stale checker distrusts absent, invalid, future, old and unhealthy heartbe
     assert.equal(Alerts.isStale(health, now), true);
   }
 });
+
+const unlisted = (text, catalog = [rule], change = {}) => Alerts.classify(
+  { ...message, body: envelope.prefix + text + envelope.suffix, ...change },
+  envelope, catalog, id, now, true);
+
+test("opted-in unlisted text is published verbatim without guessing its meaning", () => {
+  for (const text of [
+    "3:00 PM & 4:30 PM trips cancelled due to wind. Next update at 5.",
+    "Last boat tonight leaves La Pointe at 6:30pm.",
+    "Dec. 24: 7:00, 8:00, 9:30 AM only. Reply STOP to end texts."
+  ]) {
+    const { disposition, alert } = unlisted(text, []);
+    assert.equal(disposition, "auto", text);
+    assert.equal(alert.text, text);
+    assert.equal(alert.original_text, text);
+    assert.equal(alert.category, "general");
+    assert.equal(alert.title, "Ferry text alert");
+    assert.equal(alert.starts_at, null);
+    assert.equal(alert.ends_at, null);
+    assert.equal(alert.verification, "unverified_forward");
+  }
+});
+
+test("unlisted text needs an explicit opt-in and the exact envelope", () => {
+  const text = "Trips cancelled due to wind.";
+  const mail = { ...message, body: envelope.prefix + text + envelope.suffix };
+  for (const flag of [undefined, false, "true", 1]) {
+    assert.deepEqual(Alerts.classify(mail, envelope, [], id, now, flag), { disposition: "held" });
+  }
+  for (const change of [{ from: "x@example.invalid" }, { to: "x@example.invalid" },
+    { subject: "Other" }, { body: text }]) {
+    assert.deepEqual(unlisted(text, [], change), { disposition: "held" });
+  }
+});
+
+test("unlisted text with contact details, links, codes or sign-up wording is held", () => {
+  for (const text of [
+    "Trips cancelled. Call 715-555-0100", "Call 7155550100", "Call 555-0100", "Code 5550100",
+    "See https://example.invalid", "Details at example.com/wind", "See bit.ly/abc",
+    "Mail person@example.invalid", "<b>Cancelled</b>", "Your verification code is 1234",
+    "You are subscribed to ferry alerts.", "Thxs for texting. More mobile updates coming soon.",
+    "", "x".repeat(2001)
+  ]) assert.deepEqual(unlisted(text), { disposition: "held" }, text);
+});
+
+test("catalog entries keep priority over unlisted publishing", () => {
+  assert.equal(unlisted(rule.match).alert.title, rule.title);
+  assert.equal(unlisted(rule.match, [{ ...rule, publication: "review" }]).disposition, "review");
+  const expired = unlisted(rule.match, [{ ...rule, ends_at: earlier }]).alert;
+  assert.equal(expired.title, "Ferry text alert");
+  assert.equal(expired.ends_at, null);
+});

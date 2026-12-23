@@ -14,6 +14,14 @@ const FerryAlerts = (() => {
       !/[\u0000-\u0008\u000b-\u001f\u007f<>]|@|https?:|www\.|\+?\d[\d ().-]{6,}\d/i.test(value);
   }
 
+  // Extra checks for text no one has read yet: hold bare links, unformatted phone
+  // numbers, account or sign-up messages, and codes.
+  function safeUnlistedText(value) {
+    return safeText(value) && !/\d{7,}/.test(value) &&
+      !/\b[a-z0-9-]+\.(?:com|org|net|gov|edu|info|io|co|us|ly|me|app|gl)\b/i.test(value) &&
+      !/\b(?:(?:un)?subscri\w+|password|passcode|(?:verification|security|login|access|private) code|opt(?:ed)?[ -]?in|th(?:x|xs|anks) for (?:texting|signing up|joining)|mobile updates)\b/i.test(value);
+  }
+
   function validateCatalog(catalog) {
     if (!Array.isArray(catalog) || catalog.length > 100) throw new Error("invalid_catalog");
     const seen = new Set();
@@ -39,7 +47,7 @@ const FerryAlerts = (() => {
     )) throw new Error("invalid_envelope");
   }
 
-  function classify(message, envelope, catalog, id, now) {
+  function classify(message, envelope, catalog, id, now, publishUnlisted = false) {
     validateCatalog(catalog);
     validateEnvelope(envelope);
     if (!iso(message.received_at) || !iso(now) || message.received_at > now) {
@@ -54,7 +62,11 @@ const FerryAlerts = (() => {
     }
     const text = normalize(body.slice(envelope.prefix.length, -envelope.suffix.length));
     const rule = catalog.find(item => item.match === text &&
-      (!item.ends_at || message.received_at < item.ends_at));
+      (!item.ends_at || message.received_at < item.ends_at)) ||
+      // Verbatim and uncategorized: never guess meaning, dates, or whether service resumed.
+      (publishUnlisted === true && safeUnlistedText(text) ? {
+        publication: "auto", category: "general", title: "Ferry text alert", text
+      } : null);
     if (!rule) return { disposition: "held" };
     if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("invalid_id");
     return {

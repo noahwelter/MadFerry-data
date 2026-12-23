@@ -333,3 +333,17 @@ test("trigger installation requires a recent successful poll and rejects duplica
   assert.equal(created, 1);
   assert.throws(install, /already exists/);
 });
+
+test("unlisted publishing is off by default and works end to end with an empty catalog", () => {
+  const text = "3:00 PM trip cancelled due to wind.";
+  const body = envelope.prefix + text + envelope.suffix;
+  const off = harness({ body });
+  off.poll();
+  assert.equal(off.sent.length, 0);
+  const on = harness({ body, props: { PUBLISH_UNLISTED: "true", CATALOG_JSON: "[]" } });
+  on.poll();
+  assert.equal(on.stored["alerts.json"].alerts[0].text, text);
+  assert.equal(on.stored["alerts/history/2026-12.json"].alerts.length, 1);
+  assert.equal(on.schedules.length, 0);
+  assert.equal(on.health().state, "ok");
+});
