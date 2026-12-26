@@ -9,8 +9,24 @@ const HOST = "https://api.apple-cloudkit.com";
 const CONTAINER = "iCloud.com.toluin.nichevo";
 const DAY = 86400000;
 const BATCH = 100;
+// What ingestion/Core.js calls a text when the AI couldn't write a title.
+const PLAIN_TITLE = "Ferry line text";
 
 const sha256 = (value, encoding) => crypto.createHash("sha256").update(value).digest(encoding);
+// The kinds people can choose from in the app. The names must match FerryAlertTopic there.
+const KINDS = {
+  cancellation: "disruption", delay: "disruption", service_disruption: "disruption",
+  schedule_change: "schedule", holiday: "schedule", general: "update"
+};
+const MAY_STOP_TRIPS = /cancel|suspend|delay|\blate\b|behind schedule|\b(?:not|no|isn['’]t|aren['’]t)\b[^.!?\n]*\b(?:run|running|operat\w*|sail\w*|service|trips?|ferr\w*)\b/i;
+
+// "unclear" goes to everyone with ferry alerts on, whatever kinds they chose: an alert without a
+// clear type, or one that mentions a cancellation or delay but isn't labelled as one.
+function kindOf({ category, text }, hasTitle) {
+  const kind = (hasTitle && Object.hasOwn(KINDS, category)) ? KINDS[category] : "unclear";
+  return kind !== "disruption" && MAY_STOP_TRIPS.test(text) ? "unclear" : kind;
+}
+
 // iCloud drops words from a notification that is too long. The app always shows the full alert.
 const shorten = text => text.length <= 1000 ? text : `${text.slice(0, 1000).replace(/\s+\S*$/, "")}…`;
 
@@ -20,18 +36,21 @@ function currentAlerts(texts, live, now) {
   const fromTexts = texts.alerts
     .filter(alert => time - Date.parse(alert.received_at) < DAY)
     .filter(alert => !alert.ends_at || Date.parse(alert.ends_at) > time)
-    .map(alert => ({ id: `text-${alert.id}`, title: alert.title, text: alert.text }));
+    .map(alert => ({ id: `text-${alert.id}`, title: alert.title, text: alert.text,
+      kind: kindOf(alert, alert.title !== PLAIN_TITLE) }));
   const fromWebsite = live.advisories
-    .map(({ title, text }) => ({ id: `web-${sha256(text, "hex")}`, title: title || "Ferry line alert", text }));
+    .map(alert => ({ id: `web-${sha256(alert.text, "hex")}`, title: alert.title || "Ferry line alert", text: alert.text,
+      kind: kindOf(alert, Boolean(alert.title)) }));
   return [...new Map([...fromTexts, ...fromWebsite].map(alert => [alert.id, alert])).values()];
 }
 
 function signedRequest({ alerts, environment, keyID, privateKey, now }) {
   const subpath = `/database/1/${CONTAINER}/${environment}/public/records/modify`;
   const body = JSON.stringify({
-    operations: alerts.map(({ id, title, text }) => ({
+    operations: alerts.map(({ id, title, text, kind }) => ({
       operationType: "create",
-      record: { recordType: "FerryAlert", recordName: id, fields: { title: { value: title }, text: { value: shorten(text) } } }
+      record: { recordType: "FerryAlert", recordName: id,
+        fields: { title: { value: title }, text: { value: shorten(text) }, kind: { value: kind } } }
     }))
   });
   const date = now.replace(/\.\d{3}Z$/, "Z");
@@ -79,7 +98,7 @@ async function main() {
   const read = name => JSON.parse(fs.readFileSync(path.join(__dirname, "../data/v1", name), "utf8"));
   const now = new Date().toISOString();
   const alerts = process.env.TEST_NOTIFICATION === "true" ?
-    [{ id: `test-${crypto.randomUUID()}`, title: "Test notification", text: "Nichevo ferry alerts are working. Nothing has changed with the ferry." }] :
+    [{ id: `test-${crypto.randomUUID()}`, title: "Test notification", kind: "unclear", text: "Nichevo ferry alerts are working. Nothing has changed with the ferry." }] :
     currentAlerts(read("alerts.json"), read("live.json"), now);
   const { sent, problems, failed } = await send({ alerts, environment, keyID, privateKey, now });
   console.log(`New alerts sent: ${sent}.`);
@@ -95,4 +114,4 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 }
-module.exports = { currentAlerts, signedRequest, send };
+module.exports = { currentAlerts, kindOf, signedRequest, send };
