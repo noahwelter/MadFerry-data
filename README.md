@@ -23,11 +23,23 @@ empty feed does not mean there are no ferry alerts. An alternative
 
 ## Alert titles
 
-An AI service adds a short title and a type (`cancellation`, `delay`, `schedule_change`,
-`service_disruption` or `general`) to ferry texts and website alerts. The ferry line's
-own words are always published unchanged. The title may only use words from one sentence
-of the alert; if the AI is unsure, slow, unavailable or breaks that rule, texts get the
-title "Ferry line text" and website alerts get none. The type never changes the ferry
+Ferry texts and website alerts get a type and a title in one format, such as
+"Cancelled: 3:00 PM from Bayfield". Code picks the first part from the type:
+
+| Type | First part |
+| --- | --- |
+| `cancellation` | Cancelled |
+| `delay` | Delayed |
+| `schedule_change` | Schedule change |
+| `service_disruption` | Service alert |
+| `general` | Update |
+
+An AI service suggests the type and the detail. The ferry line's own words are always
+published unchanged. The detail may only use words from one sentence and must keep its
+times, dates and places. "Cancelled" and "Delayed" need a sentence that plainly says so,
+never "not", "may" or "resumed". If the detail is missing or could mislead, it becomes
+"See details". If the AI is unsure, slow or unavailable, texts get the title "Ferry line
+text" and website alerts get none. The type never changes the ferry
 status. Each new alert uses one AI request, or two if the first fails; an alert that
 already has a title uses none. Automatic tests never call the AI. **Try alert titles** in
 the Actions tab does, for nine made-up messages, so run it by hand and only when needed.
