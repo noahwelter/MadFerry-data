@@ -107,11 +107,11 @@ function ferryPollLocked() {
         new Set([inputLabel, processedLabel, heldLabel, reviewLabel]).size !== 4) {
       throw new Error("missing_configuration");
     }
-    if (Gmail.Users.Labels.get("me", processedLabel).name !== "MadFerry/processed") {
+    if (Gmail.Users.Labels.get("me", processedLabel).name !== "Nichevo/processed") {
       throw new Error("invalid_processed_label");
     }
     const listed = Gmail.Users.Messages.list("me", {
-      labelIds: [inputLabel], q: "-label:MadFerry/processed", maxResults: 21
+      labelIds: [inputLabel], q: "-label:Nichevo/processed", maxResults: 21
     });
     const messages = (listed.messages || []).slice(0, 20);
     const results = [];
@@ -135,7 +135,7 @@ function ferryPollLocked() {
       results.push({ ...result, gmailId: stub.id });
     }
     if (results.some(result => result.alert)) {
-      const github = ferryGitHub(token, "noahwelter/MadFerry-data");
+      const github = ferryGitHub(token, "noahwelter/Nichevo-data");
       const base = github.head();
       const current = github.read("alerts.json", base.sha);
       const index = github.read("alerts/index.json", base.sha);

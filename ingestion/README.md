@@ -6,7 +6,7 @@ For the iPhone shortcut used in testing, which needs no Google account, see
 This is an opt-in Google Apps Script V8 program, separate from the daily Python
 scraper. Nothing is deployed, authorized, or enabled by merging it. The initial
 empty feed and `not_configured` health are intentional, not evidence of no alerts.
-Companion consumer: [noahwelter/MadFerry#17](https://github.com/noahwelter/MadFerry/issues/17).
+Companion consumer: [noahwelter/Nichevo#17](https://github.com/noahwelter/Nichevo/issues/17).
 
 **Rollout is blocked:** only a subscription confirmation has been observed.
 There is no verified ferry advisory, forwarding sender, subject, or body format.
@@ -49,7 +49,7 @@ optional `www.`, plain path only), an email address, phone number, long run of d
 sign-up, subscription or access-code message. These checks are pattern matching:
 they can miss private details such as a name, and can hold a genuine alert (for
 example one that includes a phone number or a date written `12-24-2026`), so check
-`MadFerry/held` regularly. **A spoofed message with the expected envelope would be
+`Nichevo/held` regularly. **A spoofed message with the expected envelope would be
 published.** Turn this on only after the envelope has been verified against real
 messages, and only for a mailbox label that receives nothing but ferry texts.
 
@@ -59,7 +59,7 @@ To go back to approved texts only, remove the property.
 Unknown messages, subscription confirmations, altered wrappers, HTML-only
 messages, attachments, multiple plain-text parts, and unrecognized wording (when
 `PUBLISH_UNLISTED` is off) get
-private `MadFerry/held` plus `MadFerry/processed` labels. They are never uploaded
+private `Nichevo/held` plus `Nichevo/processed` labels. They are never uploaded
 as artifacts, issues, PRs or logs. Review them in Gmail. To reconsider a held
 message after safe configuration changes, remove its processed label. Do not
 paste private mail, phone numbers, access tokens or account details into issues.
@@ -94,8 +94,8 @@ alone never changes schedules. Neither path writes `live.json` or overrides.
    cannot safely isolate the text, stop; extend and test the adapter privately
    before enabling it. An unknown real format is a blocker, not a reason to loosen
    matching. A dedicated alert-only mailbox is preferable.
-3. In Gmail create four distinct labels: `MadFerry/input`,
-   `MadFerry/processed`, `MadFerry/held`, `MadFerry/review`. Create a narrow Gmail
+3. In Gmail create four distinct labels: `Nichevo/input`,
+   `Nichevo/processed`, `Nichevo/held`, `Nichevo/review`. Create a narrow Gmail
    filter applying input to candidate Voice forwards; do not label the whole inbox.
    Filter and sender matching are candidate selection, not authenticity checks.
    Obtain label IDs privately through Gmail API's labels list / Apps Script.
@@ -123,7 +123,7 @@ alone never changes schedules. Neither path writes `live.json` or overrides.
 | `ENABLED` | Leave absent or `false` until all gates pass; then explicitly `true` |
 | `GITHUB_TOKEN` | Restricted token described above |
 | `INPUT_LABEL_ID` | ID of the input label |
-| `PROCESSED_LABEL_ID` | ID of the label named exactly `MadFerry/processed` |
+| `PROCESSED_LABEL_ID` | ID of the label named exactly `Nichevo/processed` |
 | `HELD_LABEL_ID` | ID of the private held label |
 | `REVIEW_LABEL_ID` | ID of the private review label |
 | `ENVELOPE_JSON` | Object with nonempty exact `from`, `to`, `subject`, `prefix`, `suffix` strings |
@@ -182,7 +182,7 @@ explicit end is held rather than reusing that rule. A rule is not a date parser.
 ## Public contract: version 1
 
 All paths below are relative to the existing public feed root, whose current
-`v1` prefix is `https://noahwelter.github.io/MadFerry-data/v1/`.
+`v1` prefix is `https://noahwelter.github.io/Nichevo-data/v1/`.
 Timestamps are UTC ISO-8601 with milliseconds. Feed `generated_at` starts as null
 before the first real content publication, not before the first empty poll.
 JSON strings are plain text; consumers

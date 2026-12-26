@@ -2,7 +2,7 @@
 
 SCHEMA_VERSION = 1
 TIME_ZONE = "America/Chicago"
-USER_AGENT = "MadFerryScheduleBot/1.0 (+https://github.com/noahwelter/MadFerry-data; once daily)"
+USER_AGENT = "NichevoScheduleBot/1.0 (+https://github.com/noahwelter/Nichevo-data; once daily)"
 
 SCHEDULE_PAGE_ID = 2909
 WINDSLED_PAGE_ID = 4987

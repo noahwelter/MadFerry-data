@@ -96,7 +96,7 @@
 				<key>UUID</key>
 				<string>6B0B6C1E-3E0F-4B63-9C55-1D9B0F7A0A13</string>
 				<key>WFURL</key>
-				<string>https://api.github.com/repos/noahwelter/MadFerry-data/actions/workflows/add-ferry-text.yml/dispatches</string>
+				<string>https://api.github.com/repos/noahwelter/Nichevo-data/actions/workflows/add-ferry-text.yml/dispatches</string>
 				<key>WFHTTPMethod</key>
 				<string>POST</string>
 				<key>WFHTTPBodyType</key>

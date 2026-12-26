@@ -2,8 +2,7 @@
 
 An iPhone that gets the ferry line's texts sends each one to the
 [Add ferry text](../../.github/workflows/add-ferry-text.yml) job. The job checks the
-text and publishes it to the Nichevo app (the repositories keep the original name,
-MadFerry). No Google account, email or server is involved.
+text and publishes it to the Nichevo app. No Google account, email or server is involved.
 
 This is for testing. Alerts depend on one phone being on, connected and running its
 automation, and nothing reports a text the phone failed to send. The feed's
@@ -15,7 +14,7 @@ GitHub only lets the repository's owner make this kind of key.
 
 1. Open [New fine-grained token](https://github.com/settings/personal-access-tokens/new).
 2. Name it `Nichevo iPhone texts` and choose an expiry date.
-3. Under **Repository access**, choose **Only select repositories**, then `MadFerry-data`.
+3. Under **Repository access**, choose **Only select repositories**, then `Nichevo-data`.
 4. Under **Permissions > Repository permissions**, set **Actions** to **Read and write**.
    Add nothing else (GitHub adds read-only Metadata itself).
 5. Generate the token and send it privately to whoever has the iPhone. Never put it in

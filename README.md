@@ -1,17 +1,15 @@
-# MadFerry data
-
-The data feed for the Nichevo app, which was originally called MadFerry.
+# Nichevo data
 
 Unofficial machine-readable ferry schedule and service status for Madeline
 Island, Wisconsin. Verify travel information with the
 [official ferry website](https://madferry.com/).
 
 The public feed is hosted at
-[`noahwelter.github.io/MadFerry-data`](https://noahwelter.github.io/MadFerry-data/):
+[`noahwelter.github.io/Nichevo-data`](https://noahwelter.github.io/Nichevo-data/):
 
-- [`v1/schedule.json`](https://noahwelter.github.io/MadFerry-data/v1/schedule.json)
-- [`v1/live.json`](https://noahwelter.github.io/MadFerry-data/v1/live.json)
-- [`v1/alerts.json`](https://noahwelter.github.io/MadFerry-data/v1/alerts.json)
+- [`v1/schedule.json`](https://noahwelter.github.io/Nichevo-data/v1/schedule.json)
+- [`v1/live.json`](https://noahwelter.github.io/Nichevo-data/v1/live.json)
+- [`v1/alerts.json`](https://noahwelter.github.io/Nichevo-data/v1/alerts.json)
 
 The coordinator fetches the official pages, validates extracted schedules and
 archives extraction records to retain seasons when source images disappear.
@@ -39,9 +37,9 @@ From the `coordinator/` directory:
 
 ```sh
 python3 -m unittest discover -s tests -t .
-python3 -m madferry_coordinator check --data ../data
-python3 -m madferry_coordinator render --data ../data
-python3 -m madferry_coordinator run --data ../data --out ../out --no-llm
+python3 -m nichevo_coordinator check --data ../data
+python3 -m nichevo_coordinator render --data ../data
+python3 -m nichevo_coordinator run --data ../data --out ../out --no-llm
 ```
 
 Set `LLM_API_KEY` to run extraction without `--no-llm`. The run writes

@@ -1,5 +1,5 @@
 function ferryGitHub(token, repository) {
-  if (repository !== "noahwelter/MadFerry-data") throw new Error("invalid_repository");
+  if (repository !== "noahwelter/Nichevo-data") throw new Error("invalid_repository");
   const root = `https://api.github.com/repos/${repository}`;
   function request(method, path, body, allowMissing) {
     const response = UrlFetchApp.fetch(root + path, {
