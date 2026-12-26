@@ -1,5 +1,12 @@
 {
   "schema_version": 1,
-  "generated_at": null,
-  "archives": []
+  "generated_at": "2026-12-26T04:45:26.744Z",
+  "archives": [
+    {
+      "month": "2026-12",
+      "path": "alerts/history/2026-12.json",
+      "count": 1,
+      "updated_at": "2026-12-26T04:45:26.744Z"
+    }
+  ]
 }
