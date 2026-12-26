@@ -6,7 +6,7 @@ text and publishes it to the Nichevo app. No Google account, email or server is 
 
 This is for testing. Alerts depend on one phone being on, connected and running its
 automation, and nothing reports a text the phone failed to send. The feed's
-`checker_url` stays null, so the app keeps saying that the text checker is unavailable.
+`checker_url` stays null because there is no text checker in this setup.
 
 ## Create the key (repository owner)
 
@@ -34,9 +34,18 @@ shortcuts sign --mode anyone --input "Send ferry text unsigned.shortcut" --outpu
 ```
 
 Installing the signed file asks for the key. Tapping the shortcut without a text checks
-the connection and publishes nothing. On the iPhone, a personal automation (**Message**,
-from the ferry line's number, **Run Immediately**) runs it for each text. After setup the
-shortcut contains the key, so don't share it from the phone.
+the connection and publishes nothing.
+
+The file includes an iOS 27 **Message** automation with no sender. Without one it might
+run for every text, so add the key last:
+
+1. Install the file and type `x` when it asks for the key.
+2. Tap **Edit** and set the automation's **Sender** to a contact with the ferry line's number.
+3. Replace the `x` in the **Text** action with the key.
+4. Turn the automation on and turn off **Confirm Before Run**. Under **ⓘ > Privacy**, turn
+   on **Allow Running When Locked**.
+
+After setup the shortcut contains the key, so don't share it from the phone.
 
 ## What the job does
 

@@ -432,12 +432,24 @@
 	<key>WFWorkflowInputContentItemClasses</key>
 	<array>
 		<string>WFStringContentItem</string>
+		<string>WFMessageContentItem</string>
 		<string>WFRichTextContentItem</string>
 		<string>WFGenericFileContentItem</string>
 		<string>WFURLContentItem</string>
 	</array>
 	<key>WFWorkflowOutputContentItemClasses</key>
 	<array/>
+	<key>WFWorkflowTriggers</key>
+	<array>
+		<dict>
+			<key>WFTriggerIdentifier</key>
+			<string>WFMessageTrigger</string>
+			<key>WFTriggerSerializedParameters</key>
+			<dict/>
+			<key>WFTriggerUUID</key>
+			<string>6B0B6C1E-3E0F-4B63-9C55-1D9B0F7A0A17</string>
+		</dict>
+	</array>
 	<key>WFWorkflowTypes</key>
 	<array/>
 	<key>WFQuickActionSurfaces</key>
