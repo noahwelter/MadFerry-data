@@ -1,5 +1,7 @@
 # MadFerry data
 
+The data feed for the Nichevo app, which was originally called MadFerry.
+
 Unofficial machine-readable ferry schedule and service status for Madeline
 Island, Wisconsin. Verify travel information with the
 [official ferry website](https://madferry.com/).
@@ -16,10 +18,10 @@ archives extraction records to retain seasons when source images disappear.
 GitHub Actions runs it daily at 10:15 UTC. Live status is committed directly;
 schedule changes require review in a pull request before publication. Extraction
 problems are reported in an issue. GitHub Pages publishes the versioned feed files.
-The separate [SMS alert ingestion](ingestion/README.md) is disabled until manually
-configured and authorized; its empty feed does not mean there are no ferry alerts.
-Checker health uses an optional read-only Apps Script endpoint; idle polls do
-not create commits or Pages deployments.
+Ferry text alerts are being tested with an [iPhone shortcut](ingestion/iphone/README.md)
+that starts the **Add ferry text** job for each text. They depend on one phone, so an
+empty feed does not mean there are no ferry alerts. An alternative
+[Gmail and Google Apps Script poller](ingestion/README.md) has never been switched on.
 
 ## Configuration
 

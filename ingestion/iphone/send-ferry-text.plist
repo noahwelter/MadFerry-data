@@ -10,7 +10,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>WFCommentActionText</key>
-				<string>Sends a ferry text to MadFerry on GitHub. After setup this shortcut contains a private key: do not share it.</string>
+				<string>Sends a ferry text to the Nichevo app, through GitHub. After setup this shortcut contains a private key: do not share it.</string>
 			</dict>
 		</dict>
 		<dict>
@@ -301,7 +301,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>WFNotificationActionTitle</key>
-				<string>MadFerry</string>
+				<string>Nichevo</string>
 				<key>WFNotificationActionBody</key>
 				<dict>
 					<key>Value</key>
@@ -358,7 +358,7 @@
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>WFNotificationActionTitle</key>
-				<string>MadFerry</string>
+				<string>Nichevo</string>
 				<key>WFNotificationActionBody</key>
 				<dict>
 					<key>Value</key>
