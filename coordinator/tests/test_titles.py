@@ -38,6 +38,8 @@ class CheckTests(unittest.TestCase):
              "Delayed: 5:30 PM from La Pointe"),
             ("Ferries are running about 30 minutes late this morning.", "delay", "About 30 minutes this morning",
              "Delayed: About 30 minutes this morning"),
+            ("Ferries are running about 30 minutes late today.", "delay", "Ferries running about 30 minutes late today",
+             "Delayed: Ferries about 30 minutes today"),
             (SAMPLE, "schedule_change", "Limited trips on Thanksgiving Day (11/26)",
              "Schedule change: Limited trips on Thanksgiving Day (11/26)"),
             (SAMPLE, "schedule_change", "Schedule changes THIS Monday (11/30)", "Schedule change: THIS Monday (11/30)"),

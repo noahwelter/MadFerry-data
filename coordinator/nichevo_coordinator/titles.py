@@ -79,7 +79,7 @@ EVIDENCE = {
 HELPERS = r"(?:\b(?:is|are|was|were|has|have|will|be|been|now)\s+)*"
 REPEATS = {
     "cancellation": re.compile(rf"{HELPERS}(?:\bcancel\w*|\bsuspend\w*|{NOT_RUNNING})\s*", re.I),
-    "delay": re.compile(rf"{HELPERS}(?:\bdelay\w*|\blate\b)\s*", re.I),
+    "delay": re.compile(rf"{HELPERS}(?:\bdelay\w*|\blate\b|\brunning\b)\s*", re.I),
     "schedule_change": re.compile(r"^schedule chang\w*\s*(?:(?:on|for)\s+)?", re.I),
 }
 # Leaving one of these out of a detail could mislead, so all of them must be kept.
