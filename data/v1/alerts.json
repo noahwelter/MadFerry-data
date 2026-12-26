@@ -1,23 +1,5 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T04:45:26.744Z",
-  "alerts": [
-    {
-      "id": "6cabd88b874fd1ee95bf44dddf50bc6df9df5447a7cd2e3a2b6e3ffdbfdb758e",
-      "category": "general",
-      "title": "Ferry text alert",
-      "text": "Test only, please ignore. This is not a real ferry update.",
-      "original_text": "Test only, please ignore. This is not a real ferry update.",
-      "received_at": "2026-12-26T04:45:26.744Z",
-      "published_at": "2026-12-26T04:45:26.744Z",
-      "starts_at": null,
-      "ends_at": null,
-      "source": {
-        "type": "iphone_shortcut_sms",
-        "name": "Madeline Island Ferry SMS",
-        "url": "https://madferry.com/"
-      },
-      "verification": "unverified_forward"
-    }
-  ]
+  "generated_at": null,
+  "alerts": []
 }
