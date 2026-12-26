@@ -94,7 +94,8 @@ function ferryPollLocked() {
     }));
     const catalog = JSON.parse(config.CATALOG_JSON || "[]");
     FerryAlerts.validateCatalog(catalog);
-    if (!catalog.length) throw new Error("empty_catalog");
+    const publishUnlisted = config.PUBLISH_UNLISTED === "true";
+    if (!catalog.length && !publishUnlisted) throw new Error("empty_catalog");
     const envelope = JSON.parse(config.ENVELOPE_JSON || "null");
     FerryAlerts.validateEnvelope(envelope);
     const inputLabel = config.INPUT_LABEL_ID;
@@ -130,7 +131,7 @@ function ferryPollLocked() {
         from: ferryHeader(mail.payload, "from"), to: ferryHeader(mail.payload, "to"),
         subject: ferryHeader(mail.payload, "subject"), body,
         received_at: new Date(Number(mail.internalDate)).toISOString()
-      }, envelope, catalog, id, now);
+      }, envelope, catalog, id, now, publishUnlisted);
       results.push({ ...result, gmailId: stub.id });
     }
     if (results.some(result => result.alert)) {
