@@ -1,6 +1,6 @@
 /* Shared by Apps Script V8 and the offline Node tests. */
 const FerryAlerts = (() => {
-  const categories = ["service_disruption", "schedule_change", "holiday", "general", "fallback"];
+  const categories = ["cancellation", "delay", "service_disruption", "schedule_change", "holiday", "general", "fallback"];
   const source = {
     type: "google_voice_sms", name: "Madeline Island Ferry SMS", url: "https://madferry.com/"
   };
@@ -39,7 +39,7 @@ const FerryAlerts = (() => {
     if (!iso(receivedAt) || !iso(now) || receivedAt > now) throw new Error("invalid_received_at");
     if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("invalid_id");
     return {
-      id, category: "general", title: "Ferry text alert", text, original_text: text,
+      id, category: "general", title: "Ferry line text", text, original_text: text,
       received_at: receivedAt, published_at: now, starts_at: null, ends_at: null,
       source: { ...source }, verification: "unverified_forward"
     };

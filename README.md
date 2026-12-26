@@ -21,11 +21,21 @@ that starts the **Add ferry text** job for each text. They depend on one phone, 
 empty feed does not mean there are no ferry alerts. An alternative
 [Gmail and Google Apps Script poller](ingestion/README.md) has never been switched on.
 
+## Alert titles
+
+An AI service adds a short title and a type (`cancellation`, `delay`, `schedule_change`,
+`service_disruption` or `general`) to ferry texts and website alerts. The ferry line's
+own words are always published unchanged. The title may only use words from one sentence
+of the alert; if the AI is unsure, slow, unavailable or breaks that rule, texts get the
+title "Ferry line text" and website alerts get none. The type never changes the ferry
+status. **Try alert titles** in the Actions tab shows real answers for made-up messages.
+
 ## Configuration
 
 Enable GitHub Pages with **GitHub Actions** as the source, and allow Actions to
 create pull requests in the repository settings. Set the `LLM_API_KEY` Actions
-secret to an API key for an OpenAI-compatible extraction provider. Optional
+secret to an API key for an OpenAI-compatible provider, used to read schedules and
+write alert titles. Optional
 `LLM_MODEL` and `LLM_BASE_URL` repository variables select another model or
 endpoint. Use a provider you trust with your API key. Provider usage may incur
 charges. Never commit credentials.

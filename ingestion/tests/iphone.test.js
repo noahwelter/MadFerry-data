@@ -45,6 +45,30 @@ test("a ferry-shaped text is published verbatim without its opt-out line", t => 
   assert.equal(git(r.remote, "log", "-1", "--format=%s", "main"), "Add ferry text alert");
 });
 
+test("an AI title and type are added without changing the text", t => {
+  const r = repos(t), asked = [];
+  const title = value => { asked.push(value); return { title: "Limited trips", category: "schedule_change" }; };
+  assert.equal(addText({ text, now, repo: r.repo, title, beforePush: n => n === 1 && r.interfere() }), "published");
+  const [alert] = r.show("alerts.json").alerts;
+  assert.deepEqual([alert.title, alert.category], ["Limited trips", "schedule_change"]);
+  assert.equal(alert.text, text.split("\n")[0]);
+  assert.equal(alert.original_text, alert.text);
+  assert.deepEqual(asked, [alert.text]);
+});
+
+test("without an AI title the plain one is used, and held or repeated texts never reach the AI", t => {
+  const r = repos(t);
+  let asked = 0;
+  const title = () => { asked++; return null; };
+  assert.equal(addText({ text: "Call me at 715-555-0100", now, repo: r.repo, title }), "held");
+  assert.equal(asked, 0);
+  assert.equal(addText({ text, now, repo: r.repo, title }), "published");
+  assert.equal(addText({ text, now, repo: r.repo, title }), "duplicate");
+  assert.equal(asked, 1);
+  const [alert] = r.show("alerts.json").alerts;
+  assert.deepEqual([alert.title, alert.category], ["Ferry line text", "general"]);
+});
+
 test("empty, unsafe and undecodable text changes nothing", t => {
   const r = repos(t);
   for (const [value, result] of [["", "connected"], [" \n", "connected"],
@@ -89,7 +113,8 @@ test("public output never contains the text", t => {
   const run = inputs => {
     fs.writeFileSync(event, JSON.stringify({ inputs })); fs.writeFileSync(output, "");
     return spawnSync(process.execPath, [path.join(__dirname, "../iphone/add-text.js")], {
-      cwd: r.repo, encoding: "utf8", env: { ...process.env, GITHUB_EVENT_PATH: event, GITHUB_OUTPUT: output }
+      cwd: r.repo, encoding: "utf8", env: { ...process.env, GITHUB_EVENT_PATH: event, GITHUB_OUTPUT: output,
+        LLM_API_KEY: "" }
     });
   };
   const held = run({ text: "Private 715-555-0100" });
@@ -98,7 +123,7 @@ test("public output never contains the text", t => {
   assert.equal(fs.readFileSync(output, "utf8"), "published=false\n");
   const sent = run({ encoded_text: encodeURIComponent(text) });
   assert.equal(sent.status, 0);
-  assert.equal(sent.stdout, "Ferry text added.\n");
+  assert.equal(sent.stdout, "Ferry text added.\nTitle: plain, because LLM_API_KEY is not set.\n");
   assert.equal(fs.readFileSync(output, "utf8"), "published=true\n");
 });
 

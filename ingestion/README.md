@@ -38,7 +38,7 @@ there is no paraphrasing or guessing.
 
 `PUBLISH_UNLISTED` is off unless set to exactly `true`. When on, a text that
 matches the exact envelope but no active catalog entry is published word for
-word, without a person reading it first. It is titled "Ferry text alert", filed
+word, without a person reading it first. It is titled "Ferry line text", filed
 as `general`, and has no start or end time: nothing is guessed from the wording,
 and it never changes status or schedules. Catalog entries still take priority,
 including `review` entries, so use one to give known wording a better title.

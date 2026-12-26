@@ -1,0 +1,30 @@
+name: Try alert titles
+
+# Shows what the real AI writes for a few made-up messages when the title code changes.
+# Publishes nothing. Pull requests from forks don't get the key, so they are skipped.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - coordinator/nichevo_coordinator/titles.py
+      - coordinator/tests/try_titles.py
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - working-directory: coordinator
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+        run: python -m tests.try_titles
