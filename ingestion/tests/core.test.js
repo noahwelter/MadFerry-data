@@ -136,7 +136,7 @@ test("opted-in unlisted text is published verbatim without guessing its meaning"
     assert.equal(alert.text, text);
     assert.equal(alert.original_text, text);
     assert.equal(alert.category, "general");
-    assert.equal(alert.title, "Ferry text alert");
+    assert.equal(alert.title, "Ferry line text");
     assert.equal(alert.starts_at, null);
     assert.equal(alert.ends_at, null);
     assert.equal(alert.verification, "unverified_forward");
@@ -169,7 +169,7 @@ test("catalog entries keep priority over unlisted publishing", () => {
   assert.equal(unlisted(rule.match).alert.title, rule.title);
   assert.equal(unlisted(rule.match, [{ ...rule, publication: "review" }]).disposition, "review");
   const expired = unlisted(rule.match, [{ ...rule, ends_at: earlier }]).alert;
-  assert.equal(expired.title, "Ferry text alert");
+  assert.equal(expired.title, "Ferry line text");
   assert.equal(expired.ends_at, null);
 });
 

@@ -64,10 +64,11 @@ def _config():
     return base, key, model
 
 
-def _chat(messages) -> Dict:
+def _chat(messages, timeout: float = 180, **options) -> Dict:
     base, key, model = _config()
     body = json.dumps(
-        {"model": model, "temperature": 0, "response_format": {"type": "json_object"}, "messages": messages}
+        {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
+         "messages": messages, **options}
     ).encode()
     req = urllib.request.Request(
         f"{base}/chat/completions",
@@ -76,7 +77,7 @@ def _chat(messages) -> Dict:
     )
     req.add_header("Authorization", "Bearer " + key)
     try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             payload = json.loads(resp.read())
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"LLM HTTP {exc.code}: {exc.read()[:500]!r}") from exc

@@ -12,7 +12,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import ALERTS_PAGE_ID, SCHEDULE_PAGE_ID, SCHEMA_VERSION, TIME_ZONE, WINDSLED_PAGE_ID
-from . import build, extract, fetch, live, validate
+from . import build, extract, fetch, live, titles, validate
 
 
 def now_local() -> dt.datetime:
@@ -121,7 +121,9 @@ def run(data: Path, out: Path, use_llm: bool) -> int:
             "textAlerts": live.TEXT_ALERTS,
             "windsledHotline": live.WINDSLED_HOTLINE,
         }
-        build.write_json(data / "v1" / "live.json", live_doc)
+        live_path = data / "v1" / "live.json"
+        live_doc["advisories"] = titles.label_advisories(items, build.read_json(live_path), use_llm)
+        build.write_json(live_path, live_doc)
     except Exception as exc:  # noqa: BLE001
         problems.append(f"Advisories failed: {exc}")
 

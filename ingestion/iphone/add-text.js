@@ -3,7 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 const FerryAlerts = require("../Core.js");
 
 const DAY_LIMIT = 20;
@@ -15,6 +15,12 @@ const MESSAGES = {
   limit: `Not added: ${DAY_LIMIT} texts were already added in 24 hours.`,
   error: "The ferry text could not be added."
 };
+const TITLES = {
+  ok: "Title: written by AI.",
+  no_key: "Title: plain, because LLM_API_KEY is not set.",
+  unsure: "Title: plain, because the AI was unsure.",
+  not_usable: "Title: plain, because the AI title failed the checks."
+};
 
 function readText(inputs) {
   const { text, encoded_text: encoded } = inputs || {};
@@ -22,7 +28,20 @@ function readText(inputs) {
   try { return decodeURIComponent(encoded); } catch (error) { return null; }
 }
 
-function addText({ text, now, repo, beforePush = () => {}, attempts = 3 }) {
+// Asks the AI for a short title and a type. Any problem means the plain title is used instead.
+function describe(text) {
+  try {
+    const run = spawnSync("python3", ["-m", "nichevo_coordinator.titles"], {
+      cwd: path.join(__dirname, "../../coordinator"), input: text, encoding: "utf8", timeout: 30000
+    });
+    const { label, reason } = JSON.parse(run.stdout);
+    return { label, reason };
+  } catch (error) {
+    return { label: null, reason: "ai_error" };
+  }
+}
+
+function addText({ text, now, repo, title = () => null, beforePush = () => {}, attempts = 3 }) {
   if (text === null) return "held";
   if (!text.trim()) return "connected";
   const id = crypto.createHash("sha256").update(`${now}\n${text}`).digest("hex");
@@ -34,6 +53,7 @@ function addText({ text, now, repo, beforePush = () => {}, attempts = 3 }) {
   const file = name => path.join(repo, "data/v1", name);
   const read = name => JSON.parse(fs.readFileSync(file(name), "utf8"));
   const age = item => Date.parse(now) - Date.parse(item.received_at);
+  let titled = false;
   for (let attempt = 1; ; attempt++) {
     // Start from the newest feed each time, so another update is never overwritten.
     git("fetch", "--quiet", "origin", "main");
@@ -43,6 +63,12 @@ function addText({ text, now, repo, beforePush = () => {}, attempts = 3 }) {
       return "duplicate";
     }
     if (current.alerts.filter(item => age(item) < 86400000).length >= DAY_LIMIT) return "limit";
+    // Only a text that passed every check is sent to the AI, and only once.
+    if (!titled) {
+      const label = title(alert.text);
+      if (label) Object.assign(alert, { title: label.title, category: label.category });
+      titled = true;
+    }
     const index = read("alerts/index.json");
     const month = now.slice(0, 7);
     const months = index.archives.some(entry => entry.month === month) ?
@@ -67,17 +93,23 @@ function addText({ text, now, repo, beforePush = () => {}, attempts = 3 }) {
 }
 
 function main() {
-  let result;
+  let result, titleResult;
   try {
     const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
     result = addText({
-      text: readText(event.inputs), now: new Date().toISOString(), repo: process.cwd()
+      text: readText(event.inputs), now: new Date().toISOString(), repo: process.cwd(),
+      title: value => {
+        const { label, reason } = describe(value);
+        titleResult = reason;
+        return label;
+      }
     });
   } catch (error) {
     result = "error";
   }
   const failed = ["held", "limit", "error"].includes(result);
   console.log(`${failed ? "::error::" : ""}${MESSAGES[result]}`);
+  if (result === "published") console.log(TITLES[titleResult] || `Title: plain, because the AI did not answer (${titleResult}).`);
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `published=${result === "published"}\n`);
   }

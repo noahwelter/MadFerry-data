@@ -1,0 +1,25 @@
+name: Try alert titles
+
+# Shows what the real AI writes for a few made-up messages. Publishes nothing.
+# Started by hand only: it uses the free AI allowance that alerts and schedules share.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - working-directory: coordinator
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+        run: python -m tests.try_titles

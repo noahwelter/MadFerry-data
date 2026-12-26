@@ -31,6 +31,10 @@ jobs:
       # The text is untrusted, and run logs are public. The script reads it from the event
       # file. Never put an input in `run`, `env`, `with` or a name: that would log it.
       - id: add
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
         run: node ingestion/iphone/add-text.js
 
   deploy:

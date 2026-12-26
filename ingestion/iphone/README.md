@@ -51,6 +51,8 @@ After setup the shortcut contains the key, so don't share it from the phone.
 
 - Texts go through the same checks as `PUBLISH_UNLISTED` in the [main guide](../README.md).
   They are published word for word, without a person reading them first.
+- A text that passes is sent to the AI service set by `LLM_API_KEY` for a short title and
+  a type. If that fails, it is published with the title "Ferry line text".
 - If a text is held or can't be added, the run fails, so GitHub can notify the key's
   owner. The text itself isn't printed; read it on the phone. To add it anyway, edit the
   feed files by hand.
