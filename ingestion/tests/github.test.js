@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const ferryGitHub = require("../GitHub.js");
 
-const root = "https://api.github.com/repos/noahwelter/MadFerry-data";
+const root = "https://api.github.com/repos/noahwelter/Nichevo-data";
 const base = { sha: "old-head", tree: "old-tree" };
 const id = "a".repeat(64);
 
@@ -24,7 +24,7 @@ function fakeGitHub(handler) {
       };
     }
   };
-  return { github: ferryGitHub("synthetic-token", "noahwelter/MadFerry-data"), calls };
+  return { github: ferryGitHub("synthetic-token", "noahwelter/Nichevo-data"), calls };
 }
 
 test("publishes only allowed files in one tree and one fast-forward main update", () => {

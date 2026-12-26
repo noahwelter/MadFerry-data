@@ -1,4 +1,4 @@
-"""CLI: python -m madferry_coordinator run --data ../data --out ../out"""
+"""CLI: python -m nichevo_coordinator run --data ../data --out ../out"""
 
 import argparse
 import datetime as dt
@@ -169,7 +169,7 @@ def check(data: Path) -> int:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="madferry_coordinator")
+    parser = argparse.ArgumentParser(prog="nichevo_coordinator")
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_run = sub.add_parser("run", help="scrape, extract, validate and write data/v1/*.json")
     p_run.add_argument("--data", type=Path, default=Path("data"))

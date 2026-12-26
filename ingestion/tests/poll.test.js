@@ -69,11 +69,11 @@ function harness(options = {}) {
       newBlob: bytes => ({ getDataAsString: () => bytes.toString("utf8") })
     },
     Gmail: { Users: {
-      Labels: { get: () => ({ name: options.processedName || "MadFerry/processed" }) },
+      Labels: { get: () => ({ name: options.processedName || "Nichevo/processed" }) },
       Messages: {
         list: (_, params) => {
           assert.equal(params.labelIds[0], "input");
-          assert.equal(params.q, "-label:MadFerry/processed");
+          assert.equal(params.q, "-label:Nichevo/processed");
           return {
             messages: options.noMessages ? [] : Array.from({ length: options.count || 1 },
               (_, i) => ({ id: `private-gmail-id-${i}` })),

@@ -53,7 +53,7 @@ function addText({ text, now, repo, beforePush = () => {}, attempts = 3 }) {
       fs.writeFileSync(file(name), JSON.stringify(value, null, 2) + "\n");
     }
     git("add", "data/v1/alerts.json", "data/v1/alerts");
-    git("-c", "user.name=madferry-bot",
+    git("-c", "user.name=nichevo-bot",
       "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
       "commit", "--quiet", "-m", "Add ferry text alert");
     beforePush(attempt);

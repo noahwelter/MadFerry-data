@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from madferry_coordinator import CROSSING_MINUTES, SCHEMA_VERSION, TIME_ZONE, TERMINALS
-from madferry_coordinator import build, extract, fetch, live, validate
+from nichevo_coordinator import CROSSING_MINUTES, SCHEMA_VERSION, TIME_ZONE, TERMINALS
+from nichevo_coordinator import build, extract, fetch, live, validate
 
 FIX = Path(__file__).parent / "fixtures"
 EXPECTED = FIX / "expected"

@@ -1,25 +1,25 @@
-# MadFerry data
+# Nichevo data
 
 Unofficial machine-readable ferry schedule and service status for Madeline
 Island, Wisconsin. Verify travel information with the
 [official ferry website](https://madferry.com/).
 
 The public feed is hosted at
-[`noahwelter.github.io/MadFerry-data`](https://noahwelter.github.io/MadFerry-data/):
+[`noahwelter.github.io/Nichevo-data`](https://noahwelter.github.io/Nichevo-data/):
 
-- [`v1/schedule.json`](https://noahwelter.github.io/MadFerry-data/v1/schedule.json)
-- [`v1/live.json`](https://noahwelter.github.io/MadFerry-data/v1/live.json)
-- [`v1/alerts.json`](https://noahwelter.github.io/MadFerry-data/v1/alerts.json)
+- [`v1/schedule.json`](https://noahwelter.github.io/Nichevo-data/v1/schedule.json)
+- [`v1/live.json`](https://noahwelter.github.io/Nichevo-data/v1/live.json)
+- [`v1/alerts.json`](https://noahwelter.github.io/Nichevo-data/v1/alerts.json)
 
 The coordinator fetches the official pages, validates extracted schedules and
 archives extraction records to retain seasons when source images disappear.
 GitHub Actions runs it daily at 10:15 UTC. Live status is committed directly;
 schedule changes require review in a pull request before publication. Extraction
 problems are reported in an issue. GitHub Pages publishes the versioned feed files.
-The separate [SMS alert ingestion](ingestion/README.md) is disabled until manually
-configured and authorized; its empty feed does not mean there are no ferry alerts.
-Checker health uses an optional read-only Apps Script endpoint; idle polls do
-not create commits or Pages deployments.
+Ferry text alerts are being tested with an [iPhone shortcut](ingestion/iphone/README.md)
+that starts the **Add ferry text** job for each text. They depend on one phone, so an
+empty feed does not mean there are no ferry alerts. An alternative
+[Gmail and Google Apps Script poller](ingestion/README.md) has never been switched on.
 
 ## Configuration
 
@@ -37,9 +37,9 @@ From the `coordinator/` directory:
 
 ```sh
 python3 -m unittest discover -s tests -t .
-python3 -m madferry_coordinator check --data ../data
-python3 -m madferry_coordinator render --data ../data
-python3 -m madferry_coordinator run --data ../data --out ../out --no-llm
+python3 -m nichevo_coordinator check --data ../data
+python3 -m nichevo_coordinator render --data ../data
+python3 -m nichevo_coordinator run --data ../data --out ../out --no-llm
 ```
 
 Set `LLM_API_KEY` to run extraction without `--no-llm`. The run writes
