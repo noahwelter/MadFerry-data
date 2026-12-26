@@ -128,7 +128,8 @@ test("opted-in unlisted text is published verbatim without guessing its meaning"
   for (const text of [
     "3:00 PM & 4:30 PM trips cancelled due to wind. Next update at 5.",
     "Last boat tonight leaves La Pointe at 6:30pm.",
-    "Dec. 24: 7:00, 8:00, 9:30 AM only. Reply STOP to end texts."
+    "Service will stop at 6 PM. Go to madferry.com/ferry-schedule for info.",
+    "See https://www.madferry.com/weather-alerts, or madferry.com."
   ]) {
     const { disposition, alert } = unlisted(text, []);
     assert.equal(disposition, "auto", text);
@@ -170,4 +171,21 @@ test("catalog entries keep priority over unlisted publishing", () => {
   const expired = unlisted(rule.match, [{ ...rule, ends_at: earlier }]).alert;
   assert.equal(expired.title, "Ferry text alert");
   assert.equal(expired.ends_at, null);
+});
+
+test("only a trailing opt-out line is removed", () => {
+  for (const footer of ["\nRply STOP to stop", " Reply STOP to end texts.", "\r\nText STOP to opt out"]) {
+    const { alert } = unlisted("7 PM trip cancelled." + footer);
+    assert.equal(alert.text, "7 PM trip cancelled.");
+    assert.equal(alert.original_text, "7 PM trip cancelled.");
+  }
+  assert.deepEqual(unlisted("Rply STOP to stop"), { disposition: "held" });
+});
+
+test("look-alike ferry links are held", () => {
+  for (const link of ["madferry.com.example.com", "madferry.com.evil", "evil-madferry.com", "evil.madferry.com",
+    "madferry.com@example.com", "madferry.com:80@example.com", "x@madferry.com",
+    "example.com/madferry.com", "madferry.com/go?to=https://example.com",
+    "madferry.com/a.example.com", "madferry.co", "madferry.community.com", "http://madferry.com.evil"
+  ]) assert.deepEqual(unlisted(`Cancelled. See ${link}`), { disposition: "held" }, link);
 });

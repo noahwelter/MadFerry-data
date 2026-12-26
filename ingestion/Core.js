@@ -16,10 +16,33 @@ const FerryAlerts = (() => {
 
   // Extra checks for text no one has read yet: hold bare links, unformatted phone
   // numbers, account or sign-up messages, and codes.
-  function safeUnlistedText(value) {
-    return safeText(value) && !/\d{7,}/.test(value) &&
+  // The ferry line's own site is the one link allowed; look-alike hosts still fail.
+  function safeUnlistedText(original) {
+    const value = original.replace(
+      /(?<![\w.@\/:-])(?:https?:\/\/)?(?:www\.)?madferry\.com(?![\w:-]|\.\w)(?:\/[\w\/-]*)?/gi,
+      "ferry site");
+    return original.length <= 2000 && safeText(value) && !/\d{7,}/.test(value) &&
       !/\b[a-z0-9-]+\.(?:com|org|net|gov|edu|info|io|co|us|ly|me|app|gl)\b/i.test(value) &&
       !/\b(?:(?:un)?subscri\w+|password|passcode|(?:verification|security|login|access|private) code|opt(?:ed)?[ -]?in|th(?:x|xs|anks) for (?:texting|signing up|joining)|mobile updates)\b/i.test(value);
+  }
+
+  // Drop a trailing opt-out line: it only makes sense to the phone that got the text.
+  const withoutFooter = value => normalize(value)
+    .replace(/\s*\b(?:rply|reply|text|txt) stop to (?:stop|end|quit|cancel|opt[ -]?out|unsubscribe)\b[^\n]{0,20}$/i, "")
+    .trim();
+
+  // Verbatim and uncategorized: never guess meaning, dates, or whether service resumed.
+  function unlistedAlert(original, id, receivedAt, now) {
+    if (typeof original !== "string") return null;
+    const text = withoutFooter(original);
+    if (!safeUnlistedText(text)) return null;
+    if (!iso(receivedAt) || !iso(now) || receivedAt > now) throw new Error("invalid_received_at");
+    if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("invalid_id");
+    return {
+      id, category: "general", title: "Ferry text alert", text, original_text: text,
+      received_at: receivedAt, published_at: now, starts_at: null, ends_at: null,
+      source: { ...source }, verification: "unverified_forward"
+    };
   }
 
   function validateCatalog(catalog) {
@@ -62,12 +85,12 @@ const FerryAlerts = (() => {
     }
     const text = normalize(body.slice(envelope.prefix.length, -envelope.suffix.length));
     const rule = catalog.find(item => item.match === text &&
-      (!item.ends_at || message.received_at < item.ends_at)) ||
-      // Verbatim and uncategorized: never guess meaning, dates, or whether service resumed.
-      (publishUnlisted === true && safeUnlistedText(text) ? {
-        publication: "auto", category: "general", title: "Ferry text alert", text
-      } : null);
-    if (!rule) return { disposition: "held" };
+      (!item.ends_at || message.received_at < item.ends_at));
+    if (!rule) {
+      const alert = publishUnlisted === true ?
+        unlistedAlert(text, id, message.received_at, now) : null;
+      return alert ? { disposition: "auto", alert } : { disposition: "held" };
+    }
     if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("invalid_id");
     return {
       disposition: rule.publication,
@@ -125,7 +148,7 @@ const FerryAlerts = (() => {
     return age < 0 || age > 300000 || health.state !== "ok";
   }
 
-  return { classify, updateFeed, validateCatalog, validateEnvelope, isStale, iso };
+  return { classify, unlistedAlert, updateFeed, validateCatalog, validateEnvelope, isStale, iso };
 })();
 
 if (typeof module !== "undefined") module.exports = FerryAlerts;

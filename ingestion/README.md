@@ -1,5 +1,8 @@
 # Ferry SMS ingestion (not live)
 
+For the iPhone shortcut used in testing, which needs no mail access, see
+[receiver/README.md](receiver/README.md). The rest of this page is the Gmail poller.
+
 This is an opt-in Google Apps Script V8 program, separate from the daily Python
 scraper. Nothing is deployed, authorized, or enabled by merging it. The initial
 empty feed and `not_configured` health are intentional, not evidence of no alerts.
@@ -40,8 +43,9 @@ as `general`, and has no start or end time: nothing is guessed from the wording,
 and it never changes status or schedules. Catalog entries still take priority,
 including `review` entries, so use one to give known wording a better title.
 
-A text is held instead if it contains a link, web address, email address, phone
-number, long run of digits, markup or control characters, or looks like a
+A trailing opt-out line such as `Rply STOP to stop` is removed first. A text is
+held if it contains a link or web address other than `madferry.com` (exact host,
+optional `www.`, plain path only), an email address, phone number, long run of digits, markup or control characters, or looks like a
 sign-up, subscription or access-code message. These checks are pattern matching:
 they can miss private details such as a name, and can hold a genuine alert (for
 example one that includes a phone number or a date written `12-24-2026`), so check
@@ -189,7 +193,7 @@ must render them as text, not HTML.
   `category`, `title`, `text`, `original_text`, `received_at` (Gmail reception,
   **not** guaranteed SMS send time), `published_at` (first automatic publication
   or review proposal time), nullable `starts_at`, nullable `ends_at`,
-  `source:{type:"google_voice_sms",name:"Madeline Island Ferry SMS",url:"https://madferry.com/"}`,
+  `source:{type:"google_voice_sms"|"iphone_shortcut_sms",name:"Madeline Island Ferry SMS",url:"https://madferry.com/"}`,
   and `verification:"unverified_forward"`. In a merged review PR the recorded
   proposal time can precede actual availability; it is not the merge timestamp.
   `original_text` is only the matched, whitespace-cleaned SMS, not the email.
