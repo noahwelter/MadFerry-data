@@ -30,6 +30,8 @@ Return ONLY a JSON object: {"title": string, "type": string, "sure": true | fals
 
 title: at most 50 characters, sentence case, no final period.
 - Say the one thing riders most need to know, using words copied from ONE sentence of the message.
+  If several sentences matter, pick the first. Never combine two sentences.
+- Write it like a headline: leave out small words such as "the" and "is".
 - Copy dates, days and times exactly as written there, or leave them out. Never work them out or reword them.
 - If the message says something is NOT happening, or has resumed, the title must say so too.
 - No links or phone numbers.
@@ -39,7 +41,10 @@ type: exactly one of
 - "schedule_change": different, limited, added or holiday trips, or a new schedule
 - "service_disruption": another problem that affects travel
 - "general": anything else, including service returning to normal
-sure: false if the message is unclear, is not about the ferry, or covers several equally important things."""
+sure: false only if the message is unclear or is not from a ferry line. A message with several points is fine.
+
+Example message: "Extra trips on Labor Day (9/7). New schedule starts Tuesday (9/8)."
+Example answer: {"title": "Extra trips on Labor Day (9/7)", "type": "schedule_change", "sure": true}"""
 
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 MONTH = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|" \
@@ -121,8 +126,10 @@ def describe(message: str) -> Tuple[Optional[Dict[str, str]], str]:
         if number:
             time.sleep(1)
         try:
-            label = check(message, extract._chat(messages, timeout=TIMEOUT, **options))
-            return label, "ok" if label else "not_usable"
+            answer = extract._chat(messages, timeout=TIMEOUT, **options)
+            label = check(message, answer)
+            unsure = isinstance(answer, dict) and answer.get("sure") is False
+            return label, "ok" if label else "unsure" if unsure else "not_usable"
         except Exception as exc:  # noqa: BLE001 - an alert must never fail with the AI
             # Only the kind of error or the HTTP number: the reply could hold private details.
             code = getattr(exc.__cause__, "code", None)

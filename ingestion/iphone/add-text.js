@@ -18,7 +18,8 @@ const MESSAGES = {
 const TITLES = {
   ok: "Title: written by AI.",
   no_key: "Title: plain, because LLM_API_KEY is not set.",
-  not_usable: "Title: plain, because the AI was unsure or its title failed the checks."
+  unsure: "Title: plain, because the AI was unsure.",
+  not_usable: "Title: plain, because the AI title failed the checks."
 };
 
 function readText(inputs) {

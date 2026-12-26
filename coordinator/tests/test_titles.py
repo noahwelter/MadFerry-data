@@ -94,6 +94,12 @@ class DescribeTests(unittest.TestCase):
                 self.assertEqual(titles.describe("x" * 2001), (None, "not_usable"))
                 chat.assert_not_called()
 
+    def test_an_unsure_answer_is_reported(self):
+        unsure = answer("Limited trips", sure=False)
+        with patch.dict(os.environ, {"LLM_API_KEY": "k"}):
+            with patch.object(titles.extract, "_chat", return_value=unsure):
+                self.assertEqual(titles.describe(SAMPLE), (None, "unsure"))
+
     def test_message_is_sent_as_quoted_data_with_a_short_timeout(self):
         with patch.dict(os.environ, {"LLM_API_KEY": "k"}):
             with patch.object(titles.extract, "_chat",
