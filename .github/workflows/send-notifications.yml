@@ -1,0 +1,40 @@
+name: Send notifications
+
+# Runs after new alerts are published. Start it by hand to send a test notification.
+on:
+  workflow_call:
+    secrets:
+      CLOUDKIT_KEY_ID:
+        required: false
+      CLOUDKIT_PRIVATE_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: development reaches only builds run from Xcode; production reaches everyone
+        type: choice
+        options: [development, production]
+        default: development
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - env:
+          # iCloud has a separate key for each environment.
+          CLOUDKIT_KEY_ID: ${{ inputs.environment == 'development' && secrets.CLOUDKIT_DEV_KEY_ID || secrets.CLOUDKIT_KEY_ID }}
+          CLOUDKIT_PRIVATE_KEY: ${{ secrets.CLOUDKIT_PRIVATE_KEY }}
+          CLOUDKIT_ENVIRONMENT: ${{ inputs.environment || 'production' }}
+          TEST_NOTIFICATION: ${{ inputs.environment != '' }}
+        run: node notifications/send.js
