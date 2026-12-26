@@ -64,10 +64,11 @@ def _config():
     return base, key, model
 
 
-def _chat(messages, timeout: float = 180) -> Dict:
+def _chat(messages, timeout: float = 180, **options) -> Dict:
     base, key, model = _config()
     body = json.dumps(
-        {"model": model, "temperature": 0, "response_format": {"type": "json_object"}, "messages": messages}
+        {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
+         "messages": messages, **options}
     ).encode()
     req = urllib.request.Request(
         f"{base}/chat/completions",

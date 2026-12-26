@@ -68,16 +68,26 @@ class CheckTests(unittest.TestCase):
 
 
 class DescribeTests(unittest.TestCase):
+    def setUp(self):
+        for patcher in (patch.object(titles.time, "sleep"),
+                        patch.dict(os.environ, {"LLM_MODEL": "", "LLM_BASE_URL": ""})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def test_problems_never_raise_or_leak(self):
         with patch.dict(os.environ, {"LLM_API_KEY": ""}):
             self.assertEqual(titles.describe(SAMPLE), (None, "no_key"))
         with patch.dict(os.environ, {"LLM_API_KEY": "k"}):
             with patch.object(titles.extract, "_chat", side_effect=RuntimeError("secret body")):
-                self.assertEqual(titles.describe(SAMPLE), (None, "ai_error RuntimeError"))
+                self.assertEqual(titles.describe(SAMPLE), (None, "ai_error RuntimeError, RuntimeError, RuntimeError"))
             refused = RuntimeError("secret body")
             refused.__cause__ = urllib.error.HTTPError("https://x", 429, "secret", {}, None)
             with patch.object(titles.extract, "_chat", side_effect=refused):
-                self.assertEqual(titles.describe(SAMPLE), (None, "ai_error 429"))
+                self.assertEqual(titles.describe(SAMPLE), (None, "ai_error 429, 429, 429"))
+            with patch.object(titles.extract, "_chat",
+                              side_effect=[refused, answer("Limited trips")]) as chat:
+                self.assertEqual(titles.describe(SAMPLE)[1], "ok")
+                self.assertNotEqual(*[call.kwargs["model"] for call in chat.call_args_list])
             with patch.object(titles.extract, "_chat", return_value=answer("Free pizza")):
                 self.assertEqual(titles.describe(SAMPLE), (None, "not_usable"))
             with patch.object(titles.extract, "_chat") as chat:

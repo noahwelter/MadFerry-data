@@ -31,7 +31,7 @@ function readText(inputs) {
 function describe(text) {
   try {
     const run = spawnSync("python3", ["-m", "nichevo_coordinator.titles"], {
-      cwd: path.join(__dirname, "../../coordinator"), input: text, encoding: "utf8", timeout: 25000
+      cwd: path.join(__dirname, "../../coordinator"), input: text, encoding: "utf8", timeout: 45000
     });
     const { label, reason } = JSON.parse(run.stdout);
     return { label, reason };

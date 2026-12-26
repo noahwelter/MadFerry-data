@@ -4,7 +4,7 @@ Run from coordinator/: python3 -m tests.try_titles
 """
 
 import sys
-from concurrent.futures import ThreadPoolExecutor
+import time
 
 from nichevo_coordinator import titles
 
@@ -22,12 +22,14 @@ MESSAGES = [
 
 
 def main() -> int:
-    with ThreadPoolExecutor(4) as pool:
-        results = list(pool.map(titles.describe, MESSAGES))
-    for message, (label, reason) in zip(MESSAGES, results):
+    worked = False
+    for message in MESSAGES:
+        started = time.monotonic()
+        label, reason = titles.describe(message)
+        worked = worked or label is not None
         shown = f"{label['title']}  [{label['category']}]" if label else f"(plain title: {reason})"
-        print(f"{message}\n  -> {shown}\n")
-    return 0 if any(label for label, _ in results) else 1
+        print(f"{message}\n  -> {shown}  ({time.monotonic() - started:.1f} s)\n", flush=True)
+    return 0 if worked else 1
 
 
 if __name__ == "__main__":
