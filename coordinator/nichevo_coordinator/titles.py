@@ -115,8 +115,10 @@ def describe(message: str) -> Tuple[Optional[Dict[str, str]], str]:
              {"role": "user", "content": json.dumps({"message": message}, ensure_ascii=False)}],
             timeout=TIMEOUT,
         )
-    except Exception:  # noqa: BLE001 - an alert must never wait for or fail with the AI
-        return None, "ai_error"
+    except Exception as exc:  # noqa: BLE001 - an alert must never wait for or fail with the AI
+        # Only the kind of error or the HTTP number: the provider's reply could hold private details.
+        code = getattr(exc.__cause__, "code", None)
+        return None, f"ai_error {code if isinstance(code, int) else type(exc).__name__}"
     label = check(message, answer)
     return label, "ok" if label else "not_usable"
 

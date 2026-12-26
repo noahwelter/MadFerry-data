@@ -18,8 +18,7 @@ const MESSAGES = {
 const TITLES = {
   ok: "Title: written by AI.",
   no_key: "Title: plain, because LLM_API_KEY is not set.",
-  not_usable: "Title: plain, because the AI was unsure or its title failed the checks.",
-  ai_error: "Title: plain, because the AI did not answer."
+  not_usable: "Title: plain, because the AI was unsure or its title failed the checks."
 };
 
 function readText(inputs) {
@@ -35,7 +34,7 @@ function describe(text) {
       cwd: path.join(__dirname, "../../coordinator"), input: text, encoding: "utf8", timeout: 25000
     });
     const { label, reason } = JSON.parse(run.stdout);
-    return { label, reason: ["ok", "no_key", "not_usable"].includes(reason) ? reason : "ai_error" };
+    return { label, reason };
   } catch (error) {
     return { label: null, reason: "ai_error" };
   }
@@ -109,7 +108,7 @@ function main() {
   }
   const failed = ["held", "limit", "error"].includes(result);
   console.log(`${failed ? "::error::" : ""}${MESSAGES[result]}`);
-  if (result === "published") console.log(TITLES[titleResult]);
+  if (result === "published") console.log(TITLES[titleResult] || `Title: plain, because the AI did not answer (${titleResult}).`);
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `published=${result === "published"}\n`);
   }
