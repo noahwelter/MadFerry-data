@@ -44,6 +44,26 @@ status. Each new alert uses one AI request, or two if the first fails; an alert 
 already has a title uses none. Automatic tests never call the AI. **Try alert titles** in
 the Actions tab does, for nine made-up messages, so run it by hand and only when needed.
 
+## Notifications
+
+After new alerts are published, the **Send notifications** job saves each one to the
+Nichevo app's public iCloud database, and iCloud notifies everyone who turned on ferry
+alerts in the app. An alert is sent once: iCloud refuses a second copy. Texts older than
+a day are never sent. Each alert is marked with the kind people can choose in the app:
+`disruption` (cancellations, delays and service alerts), `schedule` or `update`. An alert
+without a clear type, or one that mentions a cancellation or delay without being labelled
+as one, is marked `unclear` and goes to everyone with ferry alerts on. If sending fails, the next run tries again. Until the secrets below
+are set, the job sends nothing.
+
+| Actions secret | Value |
+| --- | --- |
+| `CLOUDKIT_PRIVATE_KEY` | Private key made with `openssl ecparam -name prime256v1 -genkey -noout` |
+| `CLOUDKIT_KEY_ID` | Key ID that CloudKit Console shows for the production environment |
+| `CLOUDKIT_DEV_KEY_ID` | The same for the development environment (only for tests) |
+
+Start the job by hand to send a test notification. Choosing **production** sends it to
+everyone who turned on ferry alerts. The database layout is in the app repository.
+
 ## Configuration
 
 Enable GitHub Pages with **GitHub Actions** as the source, and allow Actions to

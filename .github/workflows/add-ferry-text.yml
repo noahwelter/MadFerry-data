@@ -45,3 +45,12 @@ jobs:
       contents: read
       pages: write
       id-token: write
+
+  notify:
+    needs: deploy
+    uses: ./.github/workflows/send-notifications.yml
+    permissions:
+      contents: read
+    secrets:
+      CLOUDKIT_KEY_ID: ${{ secrets.CLOUDKIT_KEY_ID }}
+      CLOUDKIT_PRIVATE_KEY: ${{ secrets.CLOUDKIT_PRIVATE_KEY }}
