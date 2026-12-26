@@ -1,7 +1,7 @@
 # Ferry SMS ingestion (not live)
 
-For the iPhone shortcut used in testing, which needs no mail access, see
-[receiver/README.md](receiver/README.md). The rest of this page is the Gmail poller.
+For the iPhone shortcut used in testing, which needs no Google account, see
+[iphone/README.md](iphone/README.md). The rest of this page is the Gmail poller.
 
 This is an opt-in Google Apps Script V8 program, separate from the daily Python
 scraper. Nothing is deployed, authorized, or enabled by merging it. The initial

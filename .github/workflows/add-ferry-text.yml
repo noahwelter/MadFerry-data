@@ -1,0 +1,43 @@
+name: Add ferry text
+
+# Started by an iPhone shortcut for each ferry text. See ingestion/iphone/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: Ferry text, word for word (leave empty to test the connection)
+        type: string
+        default: ""
+      encoded_text:
+        description: Used by the shortcut (URL-encoded text)
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      published: ${{ steps.add.outputs.published }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # The text is untrusted, and run logs are public. The script reads it from the event
+      # file. Never put an input in `run`, `env`, `with` or a name: that would log it.
+      - id: add
+        run: node ingestion/iphone/add-text.js
+
+  deploy:
+    needs: add
+    if: needs.add.outputs.published == 'true'
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
