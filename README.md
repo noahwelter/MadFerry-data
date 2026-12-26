@@ -28,7 +28,9 @@ An AI service adds a short title and a type (`cancellation`, `delay`, `schedule_
 own words are always published unchanged. The title may only use words from one sentence
 of the alert; if the AI is unsure, slow, unavailable or breaks that rule, texts get the
 title "Ferry line text" and website alerts get none. The type never changes the ferry
-status. **Try alert titles** in the Actions tab shows real answers for made-up messages.
+status. Each new alert uses one AI request, or two if the first fails; an alert that
+already has a title uses none. Automatic tests never call the AI. **Try alert titles** in
+the Actions tab does, for nine made-up messages, so run it by hand and only when needed.
 
 ## Configuration
 

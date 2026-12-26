@@ -1,20 +1,15 @@
 name: Try alert titles
 
-# Shows what the real AI writes for a few made-up messages when the title code changes.
-# Publishes nothing. Pull requests from forks don't get the key, so they are skipped.
+# Shows what the real AI writes for a few made-up messages. Publishes nothing.
+# Started by hand only: it uses the free AI allowance that alerts and schedules share.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - coordinator/nichevo_coordinator/titles.py
-      - coordinator/tests/try_titles.py
 
 permissions:
   contents: read
 
 jobs:
   try:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
